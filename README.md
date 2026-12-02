@@ -1,6 +1,6 @@
 # Just Log In™
 
-Built for the **Unexpected UI** hackathon — an intentionally terrible, confusing, passive-aggressive, yet 100% completable login experience crafted with plain HTML, CSS, and vanilla JavaScript.
+Built for **UXpected Disaster** at **Avishkar 2026 (MNNIT Allahabad)** — an intentionally terrible, confusing, passive-aggressive, yet 100% completable login experience crafted with plain HTML, CSS, and vanilla JavaScript.
 
 Zero frameworks. Zero build steps. Zero external CDNs. Zero mercy.
 
