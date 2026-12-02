@@ -8,6 +8,11 @@ Zero frameworks. Zero build steps. Zero external CDNs. Zero mercy.
 
 ## How to Run
 
+### Option 1: Play Online (Recommended)
+1. Open the live site: **[https://aarush3k.github.io/Just-Log-In-TM/](https://aarush3k.github.io/Just-Log-In-TM/)**
+2. Survive all 6 stages to reach the **Welcome!** screen.
+
+### Option 2: Run Locally
 1. Clone or download this repository.
 2. Double-click `index.html` (or open it directly in any modern browser).
 3. Survive all 6 stages to reach the **Welcome!** screen.
