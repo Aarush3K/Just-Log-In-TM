@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Just Log In™ — Totally Normal Portal</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Custom laggy emoji cursor (hidden in calm/konami mode) -->
+  <div id="laggy-cursor" class="laggy-cursor" aria-hidden="true">🫵</div>
+
+  <!-- Confetti canvas for Stage 6 finale -->
+  <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Secret Calm Mode & Konami status banner -->
+  <div id="mode-banner" class="mode-banner hidden" role="status" aria-live="polite"></div>
+
+  <!-- Top nonsense marquee -->
+  <header class="marquee-bar marquee-top" aria-label="Important Nonsense">
+    <div class="marquee-track">
+      <span>YOUR DATA IS VERY SAFE (PROBABLY) &nbsp;★&nbsp; 99.9% UPTIME IN AN ALTERNATE UNIVERSE &nbsp;★&nbsp; PRESS ALT+F4 FOR DARK MODE &nbsp;★&nbsp; YOU ARE VISITOR #0000004 &nbsp;★&nbsp; DO NOT MAKE EYE CONTACT WITH THE CAPTCHA &nbsp;★&nbsp;</span>
+      <span>YOUR DATA IS VERY SAFE (PROBABLY) &nbsp;★&nbsp; 99.9% UPTIME IN AN ALTERNATE UNIVERSE &nbsp;★&nbsp; PRESS ALT+F4 FOR DARK MODE &nbsp;★&nbsp; YOU ARE VISITOR #0000004 &nbsp;★&nbsp; DO NOT MAKE EYE CONTACT WITH THE CAPTCHA &nbsp;★&nbsp;</span>
+    </div>
+  </header>
+
+  <!-- Main stage layout -->
+  <main class="chaos-wrapper">
+    <!-- Decorative floating badges (swapped by glitch gag, non-blocking) -->
+    <div id="sticker-row" class="sticker-row">
+      <div id="sticker-1" class="sticker sticker-pink">🔒 MILITARY-GRADE VIBES</div>
+      <div id="sticker-2" class="sticker sticker-yellow">🏆 WORST UI AWARD 2026</div>
+      <div id="sticker-3" class="sticker sticker-cyan">🔥 47 PEOPLE FAILED TODAY</div>
+    </div>
+
+    <!-- Main Login Card -->
+    <section id="login-card" class="login-card" aria-labelledby="app-title">
+      <div class="card-header">
+        <h1 id="app-title" class="glitch-title">
+          <span class="font-comic">Just</span>
+          <span class="font-papyrus">Log</span>
+          <span class="font-impact">In™</span>
+        </h1>
+        <p class="subtitle font-times">
+          <span class="low-contrast-quip">Enterprise-grade authentication obstacle course</span>
+          <span id="frustration-meter" class="frustration-meter">Patience Left: 100%</span>
+        </p>
+      </div>
+
+      <!-- Lying progress bar -->
+      <div class="progress-wrap" aria-label="Progress indicator">
+        <div class="progress-labels">
+          <span id="stage-indicator" class="font-pixel">STAGE 1 OF 6 (OR 19)</span>
+          <span id="progress-percent" class="font-comic">-12% Complete</span>
+        </div>
+        <div class="progress-track">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+      </div>
+
+      <!-- Global sarcastic feedback banner -->
+      <div id="stage-message" class="stage-message hidden" role="alert"></div>
+
+      <!-- STAGE 1: Username -->
+      <div id="stage-1" class="stage active-stage">
+        <h2 class="stage-heading font-papyrus">Step 1: Identify Yourself (Allegedly)</h2>
+        <p class="stage-hint font-times">Type your username below. Ignore how it looks. Trust the process.</p>
+
+        <div class="field-group">
+          <label for="username-input" id="username-label" class="font-impact">
+            TOTALLY NORMAL USERNAME BOX:
+          </label>
+          <input
+            id="username-input"
+            type="text"
+            class="chaos-input font-pixel"
+            placeholder="Enter your password"
+            autocomplete="off"
+            spellcheck="false"
+          >
+          <div class="helper-row">
+            <span id="username-visual-note" class="tiny-whisper font-times">
+              Display encrypted with Ancient Reversal™. Real value safely hoarded.
+            </span>
+            <button id="toggle-mouse-kb-btn" type="button" class="mini-btn font-comic">
+              🖱️ Mouse Keyboard
+            </button>
+          </div>
+        </div>
+
+        <!-- Mouse-only virtual keyboard (shuffled for chaos, guarantees mouse-only playability) -->
+        <div id="mouse-keyboard" class="mouse-keyboard hidden" aria-label="On-screen chaotic keyboard">
+          <div class="kb-header font-pixel">
+            <span>ANTI-KEYLOGGER CLICKBOARD (SORTED BY VIBES)</span>
+            <button id="kb-backspace-btn" type="button" class="kb-special-btn">⌫ Undo</button>
+          </div>
+          <div id="mouse-kb-keys" class="mouse-kb-keys"></div>
+        </div>
+
+        <div class="stage-actions">
+          <button id="stage-1-next-btn" type="button" class="chaos-btn btn-lime font-impact">
+            LOCK IN USERNAME →
+          </button>
+        </div>
+      </div>
+
+      <!-- STAGE 2: Password Slot Machine -->
+      <div id="stage-2" class="stage hidden">
+        <h2 class="stage-heading font-impact">Step 2: Artisanal Slot-Machine Password</h2>
+        <p class="stage-hint font-comic">
+          Keyboard typing has been outlawed for your safety. Spin the drum to craft a 4+ char password!
+        </p>
+
+        <div class="password-display-wrap">
+          <label for="password-readonly" class="font-papyrus">Crafted Password:</label>
+          <input
+            id="password-readonly"
+            type="text"
+            class="chaos-input font-pixel"
+            readonly
+            placeholder="Spin characters below..."
+          >
+          <button id="password-clear-btn" type="button" class="mini-btn font-times">Wipe Tears (Clear)</button>
+        </div>
+
+        <!-- Slot Machine -->
+        <div class="slot-machine">
+          <div class="slot-reels" aria-label="Character slot reel">
+            <div id="slot-prev" class="slot-cell slot-dim font-pixel">?</div>
+            <div id="slot-current" class="slot-cell slot-active font-impact">A</div>
+            <div id="slot-next" class="slot-cell slot-dim font-pixel">!</div>
+          </div>
+          <div class="slot-controls">
+            <button id="spin-slot-btn" type="button" class="chaos-btn btn-yellow font-papyrus">
+              🎰 SPIN REEL
+            </button>
+            <button id="add-char-btn" type="button" class="chaos-btn btn-cyan font-comic">
+              ➕ ADD CHARACTER
+            </button>
+          </div>
+        </div>
+
+        <!-- Contradicting live rules -->
+        <div id="password-rules-box" class="rules-box font-times">
+          <div class="rules-title font-impact">LIVE SECURITY REQUIREMENTS:</div>
+          <ul id="password-rules-list" class="rules-list"></ul>
+          <p id="rules-resolution" class="rules-resolution hidden"></p>
+        </div>
+
+        <div class="stage-actions">
+          <button id="stage-2-next-btn" type="button" class="chaos-btn btn-pink font-impact">
+            VERIFY CONTRADICTIONS →
+          </button>
+        </div>
+      </div>
+
+      <!-- STAGE 3: Runaway Submit Button -->
+      <div id="stage-3" class="stage hidden">
+        <h2 class="stage-heading font-comic">Step 3: Just Click Submit!</h2>
+        <p class="stage-hint font-times">
+          Your credentials look mildly suspicious. Click the button below to commit them.
+        </p>
+
+        <div class="summary-ticket font-pixel">
+          <div>USER: <span id="summary-user">???</span></div>
+          <div>PASS: <span id="summary-pass">••••</span></div>
+          <div>DODGES REMAINING: <span id="dodge-counter">5</span></div>
+        </div>
+
+        <div id="runaway-arena" class="runaway-arena">
+          <button id="runaway-submit-btn" type="button" class="chaos-btn btn-pink runaway-btn font-impact">
+            Submit
+          </button>
+        </div>
+      </div>
+
+      <!-- STAGE 4: Captcha From Hell -->
+      <div id="stage-4" class="stage hidden">
+        <h2 class="stage-heading font-papyrus">Step 4: Captcha From Hell™</h2>
+        <p id="captcha-prompt" class="captcha-prompt font-impact">
+          Click all tiles that feel like Monday
+        </p>
+        <p id="captcha-tries" class="stage-hint font-pixel">Attempt 1 of 3</p>
+
+        <div id="captcha-grid" class="captcha-grid" role="group" aria-label="Captcha emoji grid"></div>
+
+        <div class="stage-actions">
+          <button id="captcha-verify-btn" type="button" class="chaos-btn btn-lime font-comic">
+            I AM DEFINITELY HUMAN
+          </button>
+        </div>
+      </div>
+
+      <!-- STAGE 5: Reverse Age Verification Slider -->
+      <div id="stage-5" class="stage hidden">
+        <h2 class="stage-heading font-impact">Step 5: Anti-Gravity Age Verification</h2>
+        <p class="stage-hint font-times">
+          Drag the slider to prove you are <strong>18+ years old</strong>. Note: Physics are inverted in this jurisdiction.
+        </p>
+
+        <div class="age-readout-box">
+          <span class="font-papyrus">Selected Age:</span>
+          <span id="age-value-display" class="age-number font-pixel">5</span>
+          <span id="age-verdict" class="font-comic">(Too young. Go away.)</span>
+        </div>
+
+        <div id="reverse-slider-track" class="reverse-slider-track" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="5" tabindex="0">
+          <div id="reverse-slider-fill" class="reverse-slider-fill"></div>
+          <div id="reverse-slider-thumb" class="reverse-slider-thumb">👶</div>
+        </div>
+        <p class="tiny-whisper font-times">
+          (Drag LEFT to go UP, or drag RIGHT to go DOWN. Drop at 18+ to unlock.)
+        </p>
+
+        <div class="stage-actions">
+          <button id="stage-5-next-btn" type="button" class="chaos-btn btn-yellow font-impact">
+            CONFIRM BIOLOGICAL AGE →
+          </button>
+        </div>
+      </div>
+
+      <!-- STAGE 6: Welcome + Backwards Loader + Confetti -->
+      <div id="stage-6" class="stage hidden">
+        <div id="reverse-loader-panel" class="reverse-loader-panel">
+          <h2 class="stage-heading font-pixel">AUTHENTICATING YOUR SOUL...</h2>
+          <p id="loader-status-text" class="font-comic">Initializing unnecessary delays...</p>
+          <div class="loader-track">
+            <div id="loader-bar-fill" class="loader-bar-fill"></div>
+          </div>
+          <div id="loader-percent" class="loader-percent font-impact">99%</div>
+        </div>
+
+        <div id="welcome-panel" class="welcome-panel hidden">
+          <h2 class="welcome-heading font-impact">🎉 WELCOME! 🎉</h2>
+          <p class="welcome-user font-papyrus">
+            Congratulations, <span id="welcome-username" class="welcome-name">Human</span>!
+          </p>
+          <p class="font-times">
+            You survived the worst login form on Earth. There is nothing behind this screen except pure regret.
+          </p>
+
+          <div class="welcome-stats font-pixel">
+            <div>SECURITY SCORE: -420 / 10</div>
+            <div>TIME SPENT: <span id="time-spent-stat">0s</span></div>
+            <div>COOKIES ACCEPTED: YES (BY FORCE)</div>
+          </div>
+
+          <button id="logout-btn" type="button" class="chaos-btn btn-pink font-comic">
+            🚪 LOG OUT (DO IT AGAIN)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Fake Ad Popups (non-blocking, closable) -->
+    <aside id="ad-ram" class="fake-ad fake-ad-1" aria-label="Fake Advertisement">
+      <div class="ad-titlebar font-pixel">
+        <span>FREE_RAM_2026.EXE</span>
+        <button type="button" class="ad-close-btn" data-ad="ad-ram" aria-label="Close ad">X</button>
+      </div>
+      <div class="ad-body font-comic">
+        <strong>⚡ DOWNLOAD 64GB RAM NOW!</strong>
+        <p>Your browser looks thirsty. Click to hydrate your CPU.</p>
+        <button type="button" class="ad-action-btn font-impact" data-quip="Nice try. We downloaded 0KB of regret instead.">
+          DOWNLOAD (FREE)
+        </button>
+      </div>
+    </aside>
+
+    <aside id="ad-singles" class="fake-ad fake-ad-2" aria-label="Fake Advertisement">
+      <div class="ad-titlebar font-pixel">
+        <span>CSS_WARNING.DLL</span>
+        <button type="button" class="ad-close-btn" data-ad="ad-singles" aria-label="Close ad">X</button>
+      </div>
+      <div class="ad-body font-papyrus">
+        <strong>🔥 HOT &lt;DIV&gt;S IN YOUR AREA</strong>
+        <p>Unstyled elements want to overlap with YOU tonight!</p>
+        <button type="button" class="ad-action-btn font-times" data-quip="Every z-index in a 5-mile radius just increased by 9000.">
+          MEET DIVS
+        </button>
+      </div>
+    </aside>
+
+    <!-- Sarcastic Live Support Bot Widget -->
+    <aside id="support-bot" class="support-bot" aria-label="Unhelpful Support Chat">
+      <button id="support-toggle-btn" type="button" class="support-toggle font-comic">
+        💬 Unhelpful Help Desk
+      </button>
+      <div id="support-body" class="support-body hidden">
+        <div class="support-msg font-times" id="support-msg">
+          Hi! I'm Clippy's evil cousin. Need terrible advice?
+        </div>
+        <button id="support-ask-btn" type="button" class="mini-btn font-pixel">
+          Ask for Help
+        </button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Bottom Fake Cookie Banner -->
+  <div id="cookie-banner" class="cookie-banner" role="dialog" aria-label="Cookie consent">
+    <div class="cookie-text font-times">
+      🍪 <strong>We disrespect your privacy.</strong> This site stores 4,294,967,295 purely emotional cookies in your aura.
+    </div>
+    <div class="cookie-actions">
+      <button id="cookie-accept-btn" type="button" class="cookie-accept-btn font-times">
+        accept
+      </button>
+      <button id="cookie-reject-btn" type="button" class="cookie-reject-btn font-impact">
+        REJECT ALL COOKIES FOREVER
+      </button>
+    </div>
+  </div>
+
+  <!-- Custom Fake Right-Click Context Menu -->
+  <ul id="fake-context-menu" class="fake-context-menu hidden" role="menu">
+    <li role="menuitem" data-action="copy">📋 Copy (Copies "Nice try")</li>
+    <li role="menuitem" data-action="inspect">🔍 Inspect Element (Forbidden)</li>
+    <li role="menuitem" data-action="worse">🎨 Make Page Worse</li>
+    <li role="menuitem" data-action="calm">🧘 Secret Calm Mode (Alt+C)</li>
+    <li role="menuitem" data-action="logout">🚪 Log Out (Prematurely)</li>
+  </ul>
+
+  <!-- Bottom Marquee -->
+  <footer class="marquee-bar marquee-bottom">
+    <div class="marquee-track">
+      <span>BUILT FOR UXPECTED DISASTER &nbsp;•&nbsp; NO FRAMEWORKS WERE HARMED &nbsp;•&nbsp; TRY THE KONAMI CODE (↑↑↓↓←→←→BA) &nbsp;•&nbsp; PRESS ALT+C FOR EMERGENCY CALM MODE &nbsp;•&nbsp;</span>
+      <span>BUILT FOR UXPECTED DISASTER &nbsp;•&nbsp; NO FRAMEWORKS WERE HARMED &nbsp;•&nbsp; TRY THE KONAMI CODE (↑↑↓↓←→←→BA) &nbsp;•&nbsp; PRESS ALT+C FOR EMERGENCY CALM MODE &nbsp;•&nbsp;</span>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,1176 @@
+/* ==========================================================================
+   Just Log In™ — Main Script
+   - Zero frameworks, zero external dependencies, works via file://
+   - Single state object (`appState`), `const`/`let` only, null-guarded DOM
+   - Each gag lives in its own function for 1-line toggling
+   ========================================================================== */
+
+document.addEventListener("DOMContentLoaded", () => {
+  /* ========================================================================
+     1. CENTRAL STATE OBJECT
+     ======================================================================== */
+  const appState = {
+    currentStage: 1,
+    startTimeMs: Date.now(),
+    patience: 100,
+    calmMode: false,
+    konamiPretty: false,
+    konamiIndex: 0,
+
+    // Stage 1: Username
+    username: "",
+    lastScrambled: "",
+
+    // Stage 2: Password slot machine
+    password: "",
+    slotIndex: 0,
+    slotSpinning: false,
+    rulesContradictActive: false,
+    rulesResolved: false,
+
+    // Stage 3: Runaway submit button
+    dodges: 0,
+
+    // Stage 4: Captcha from Hell
+    captchaAttempts: 0,
+    captchaSelected: [],
+
+    // Stage 5: Reverse age slider
+    age: 5,
+    sliderDragging: false,
+    sliderStartX: 0,
+    sliderStartAge: 5,
+
+    // Fallback counters per stage (guarantees solvability)
+    stageAttempts: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+
+    // Laggy cursor trail buffer & active timer handles
+    cursorQueue: [],
+    cursorPos: { x: -100, y: -100 },
+    titleIndex: 0,
+    supportIndex: 0,
+    timers: {
+      ruleContradict: null,
+      ruleResolve: null,
+      slotSpin: null,
+      loader: null,
+      konami: null,
+      glitchRestore: null,
+      confettiRaf: null,
+      cursorRaf: null
+    }
+  };
+
+  /* ========================================================================
+     2. CONSTANTS & DATA TABLES
+     ======================================================================== */
+  const SLOT_CHARS = ["A", "e", "X", "7", "i", "K", "0", "o", "Z", "!", "u", "9", "M", "a", "#", "4"];
+  const DODGE_LABELS = ["Submit", "Don't", "Maybe", "Stop it", "Please?", "Ok fine"];
+  const KONAMI_SEQUENCE = [
+    "ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown",
+    "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight",
+    "b", "a"
+  ];
+  const TAB_TITLES = [
+    "Just Log In™",
+    "WHY ARE YOU STILL HERE",
+    "(1) Unread Password",
+    "Loading... (Actually No)",
+    "Your Caps Lock Is Crying",
+    "Please Stop Clicking"
+  ];
+  const CAPTCHA_TILES = [
+    { id: "coffee", emoji: "☕", label: "Lukewarm Coffee" },
+    { id: "chart", emoji: "📉", label: "Q4 Morale" },
+    { id: "alarm", emoji: "⏰", label: "6:00 AM" },
+    { id: "skull", emoji: "💀", label: "Code Review" },
+    { id: "sock", emoji: "🧦", label: "Wet Sock" },
+    { id: "printer", emoji: "🖨️", label: "PC Load Letter" },
+    { id: "rain", emoji: "🌧️", label: "Commute" },
+    { id: "trash", emoji: "🗑️", label: "Backlog" },
+    { id: "melt", emoji: "🫠", label: "Everything Is Fine" }
+  ];
+  const CAPTCHA_PROMPTS = [
+    "Click all tiles that feel like Monday",
+    "Select every image containing mild regret",
+    "Click anything to prove you are not a toaster"
+  ];
+  const SUPPORT_QUIPS = [
+    "Have you tried turning your keyboard upside down?",
+    "Our security team recommends forgetting your own name.",
+    "Pro tip: Screaming at the slider will not change its physics.",
+    "Error 418: I am a teapot, and you are stuck here.",
+    "Press Alt+C if your eyes file a formal complaint."
+  ];
+
+  /* ========================================================================
+     3. DOM HELPERS & SHARED UI NAVIGATION
+     ======================================================================== */
+  function getEl(id) {
+    return document.getElementById(id);
+  }
+
+  function showMessage(text, isError) {
+    const box = getEl("stage-message");
+    if (!box) return;
+    box.textContent = text;
+    box.classList.remove("hidden");
+    box.style.borderColor = isError ? "#ff00cc" : "#39ff14";
+    box.style.color = isError ? "#ffff00" : "#39ff14";
+  }
+
+  function clearMessage() {
+    const box = getEl("stage-message");
+    if (!box) return;
+    box.classList.add("hidden");
+    box.textContent = "";
+  }
+
+  function dropPatience(amount) {
+    appState.patience = Math.max(0, appState.patience - amount);
+    const meter = getEl("frustration-meter");
+    if (meter) {
+      meter.textContent = `Patience Left: ${appState.patience}%`;
+    }
+  }
+
+  // Updates the intentionally misleading progress bar per stage
+  function updateProgressBar(stageNum) {
+    const indicator = getEl("stage-indicator");
+    const percent = getEl("progress-percent");
+    const fill = getEl("progress-fill");
+    const lyingLabels = {
+      1: { text: "STAGE 1 OF 6 (OR 19)", pct: "-12% Complete", width: "16%" },
+      2: { text: "STAGE 2 OF 6 (DEPENDS)", pct: "41% Almost", width: "41%" },
+      3: { text: "STAGE 3 OF 6 (GOOD LUCK)", pct: "19% Regressing", width: "22%" },
+      4: { text: "STAGE 4 OF 6 (ALMOST MAYBE)", pct: "88% Probably", width: "84%" },
+      5: { text: "STAGE 5 OF 6 (ONE LAST THING)", pct: "99.4% Legal Check", width: "95%" },
+      6: { text: "STAGE 6 OF 6 (SURVIVOR)", pct: "100% Free At Last", width: "100%" }
+    };
+    const info = lyingLabels[stageNum] || lyingLabels[1];
+    if (indicator) indicator.textContent = info.text;
+    if (percent) percent.textContent = info.pct;
+    if (fill) fill.style.width = info.width;
+  }
+
+  // Switches cleanly between Stage 1..6
+  function goToStage(stageNum) {
+    appState.currentStage = stageNum;
+    clearMessage();
+    for (let i = 1; i <= 6; i += 1) {
+      const panel = getEl(`stage-${i}`);
+      if (!panel) continue;
+      if (i === stageNum) {
+        panel.classList.remove("hidden");
+        panel.classList.add("active-stage");
+      } else {
+        panel.classList.add("hidden");
+        panel.classList.remove("active-stage");
+      }
+    }
+    updateProgressBar(stageNum);
+
+    if (stageNum === 2) onEnterStage2();
+    if (stageNum === 3) onEnterStage3();
+    if (stageNum === 4) onEnterStage4();
+    if (stageNum === 5) onEnterStage5();
+    if (stageNum === 6) onEnterStage6();
+  }
+
+  /* ========================================================================
+     4. STAGE 1: USERNAME SCRAMBLER + MOUSE-ONLY SHUFFLED KEYBOARD
+     ======================================================================== */
+  // Gag: Reverses text and shifts letters by +3 visually while preserving real value
+  function scrambleUsername(raw) {
+    const shifted = raw.split("").map((ch) => {
+      const code = ch.charCodeAt(0);
+      if (code >= 65 && code <= 90) {
+        return String.fromCharCode(((code - 65 + 3) % 26) + 65);
+      }
+      if (code >= 97 && code <= 122) {
+        return String.fromCharCode(((code - 97 + 3) % 26) + 97);
+      }
+      if (code >= 48 && code <= 57) {
+        return String.fromCharCode(((code - 48 + 3) % 10) + 48);
+      }
+      return ch;
+    });
+    return shifted.reverse().join("");
+  }
+
+  function syncUsernameDisplay() {
+    const input = getEl("username-input");
+    if (!input) return;
+    const scrambled = scrambleUsername(appState.username);
+    appState.lastScrambled = scrambled;
+    input.value = scrambled;
+  }
+
+  function buildMouseKeyboard() {
+    const container = getEl("mouse-kb-keys");
+    if (!container) return;
+    const chars = "QWERTYUIOPASDFGHJKLZXCVBNM1234567890_".split("");
+    // Deterministic chaotic shuffle so it looks terrible every reset
+    const shuffled = chars.slice().sort(() => Math.random() - 0.5);
+    container.innerHTML = "";
+    shuffled.forEach((ch) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "kb-key";
+      btn.textContent = ch;
+      btn.addEventListener("click", () => {
+        appState.username += ch.toLowerCase();
+        syncUsernameDisplay();
+      });
+      container.appendChild(btn);
+    });
+  }
+
+  function initStage1() {
+    const input = getEl("username-input");
+    const nextBtn = getEl("stage-1-next-btn");
+    const toggleKbBtn = getEl("toggle-mouse-kb-btn");
+    const kbBox = getEl("mouse-keyboard");
+    const backspaceBtn = getEl("kb-backspace-btn");
+
+    buildMouseKeyboard();
+
+    if (input) {
+      input.addEventListener("input", (event) => {
+        const newVal = input.value;
+        const prevLen = appState.lastScrambled.length;
+
+        if (event.inputType === "deleteContentBackward" || newVal.length < prevLen) {
+          const removeCount = Math.max(1, prevLen - newVal.length);
+          appState.username = appState.username.slice(0, Math.max(0, appState.username.length - removeCount));
+        } else if (event.inputType === "insertText" && typeof event.data === "string") {
+          appState.username += event.data;
+        } else if (newVal.length > prevLen && prevLen === 0) {
+          appState.username = newVal;
+        } else if (typeof event.data === "string" && event.data.length > 0) {
+          appState.username += event.data;
+        } else {
+          appState.username = newVal;
+        }
+        syncUsernameDisplay();
+      });
+    }
+
+    if (toggleKbBtn && kbBox) {
+      toggleKbBtn.addEventListener("click", () => {
+        kbBox.classList.toggle("hidden");
+      });
+    }
+
+    if (backspaceBtn) {
+      backspaceBtn.addEventListener("click", () => {
+        appState.username = appState.username.slice(0, -1);
+        syncUsernameDisplay();
+      });
+    }
+
+    if (nextBtn) {
+      nextBtn.addEventListener("click", () => {
+        const cleaned = appState.username.trim();
+        if (cleaned.length >= 2) {
+          goToStage(2);
+          return;
+        }
+        appState.stageAttempts[1] += 1;
+        dropPatience(10);
+
+        // Hidden fallback: after 5 failed tries, let the user pass anyway
+        if (appState.stageAttempts[1] >= 5) {
+          appState.username = `Guest_${Math.floor(Math.random() * 900 + 100)}`;
+          syncUsernameDisplay();
+          showMessage(`Fine. We assigned you "${appState.username}" out of pity. Moving on!`, false);
+          goToStage(2);
+          return;
+        }
+        showMessage(
+          `Username too short (need 2+ chars). Hint: use keyboard or Mouse Keyboard! (${appState.stageAttempts[1]}/5)`,
+          true
+        );
+      });
+    }
+  }
+
+  /* ========================================================================
+     5. STAGE 2: PASSWORD SLOT MACHINE + CONTRADICTING RULES
+     ======================================================================== */
+  function renderSlotDisplay() {
+    const prevEl = getEl("slot-prev");
+    const currEl = getEl("slot-current");
+    const nextEl = getEl("slot-next");
+    const len = SLOT_CHARS.length;
+    const prevIdx = (appState.slotIndex - 1 + len) % len;
+    const nextIdx = (appState.slotIndex + 1) % len;
+    if (prevEl) prevEl.textContent = SLOT_CHARS[prevIdx];
+    if (currEl) currEl.textContent = SLOT_CHARS[appState.slotIndex];
+    if (nextEl) nextEl.textContent = SLOT_CHARS[nextIdx];
+  }
+
+  function countVowels(str) {
+    const matches = str.match(/[aeiouAEIOU]/g);
+    return matches ? matches.length : 0;
+  }
+
+  function renderPasswordRules() {
+    const list = getEl("password-rules-list");
+    const resolution = getEl("rules-resolution");
+    if (!list) return;
+
+    const pw = appState.password;
+    const vowels = countVowels(pw);
+    const rules = [
+      {
+        text: "Rule 1: Must be at least 4 characters long.",
+        pass: pw.length >= 4
+      },
+      {
+        text: "Rule 2: Must contain NO vowels (A, E, I, O, U).",
+        pass: appState.rulesResolved ? true : vowels === 0 && pw.length > 0
+      }
+    ];
+
+    if (appState.rulesContradictActive) {
+      rules.push({
+        text: "Rule 3: Must contain at least 2 vowels (A, E, I, O, U).",
+        pass: appState.rulesResolved ? true : vowels >= 2
+      });
+    }
+
+    list.innerHTML = "";
+    rules.forEach((rule) => {
+      const li = document.createElement("li");
+      li.textContent = `${rule.pass ? "✅" : "❌"} ${rule.text}`;
+      li.className = rule.pass ? "rule-pass" : "rule-fail";
+      list.appendChild(li);
+    });
+
+    if (resolution) {
+      if (appState.rulesResolved) {
+        resolution.textContent =
+          "⚖️ COURT RULING: Rules 2 & 3 have cancelled each other out in arbitration. Any 4+ slot characters accepted!";
+        resolution.classList.remove("hidden");
+      } else {
+        resolution.classList.add("hidden");
+      }
+    }
+  }
+
+  function syncPasswordField() {
+    const field = getEl("password-readonly");
+    if (field) field.value = appState.password;
+    renderPasswordRules();
+  }
+
+  function onEnterStage2() {
+    clearTimeout(appState.timers.ruleContradict);
+    clearTimeout(appState.timers.ruleResolve);
+    appState.rulesContradictActive = false;
+    appState.rulesResolved = false;
+    renderSlotDisplay();
+    syncPasswordField();
+
+    // Gag: contradicting rule pops in after 1.4s, then resolves itself after 3.8s
+    appState.timers.ruleContradict = setTimeout(() => {
+      appState.rulesContradictActive = true;
+      renderPasswordRules();
+    }, 1400);
+
+    appState.timers.ruleResolve = setTimeout(() => {
+      appState.rulesContradictActive = true;
+      appState.rulesResolved = true;
+      renderPasswordRules();
+    }, 3800);
+  }
+
+  // Gag: spinning slot reel for character entry
+  function spinSlotReel() {
+    if (appState.slotSpinning) return;
+    appState.slotSpinning = true;
+    let steps = appState.calmMode ? 1 : 9;
+    clearInterval(appState.timers.slotSpin);
+    appState.timers.slotSpin = setInterval(() => {
+      appState.slotIndex = Math.floor(Math.random() * SLOT_CHARS.length);
+      renderSlotDisplay();
+      steps -= 1;
+      if (steps <= 0) {
+        clearInterval(appState.timers.slotSpin);
+        appState.slotSpinning = false;
+      }
+    }, 45);
+  }
+
+  function initStage2() {
+    const pwField = getEl("password-readonly");
+    const clearBtn = getEl("password-clear-btn");
+    const spinBtn = getEl("spin-slot-btn");
+    const addBtn = getEl("add-char-btn");
+    const nextBtn = getEl("stage-2-next-btn");
+
+    if (pwField) {
+      pwField.addEventListener("keydown", (event) => {
+        event.preventDefault();
+        showMessage("Nice try. Direct typing was banned in 2026. Spin the slot machine!", true);
+      });
+    }
+
+    if (clearBtn) {
+      clearBtn.addEventListener("click", () => {
+        appState.password = "";
+        syncPasswordField();
+      });
+    }
+
+    if (spinBtn) {
+      spinBtn.addEventListener("click", spinSlotReel);
+    }
+
+    if (addBtn) {
+      addBtn.addEventListener("click", () => {
+        appState.password += SLOT_CHARS[appState.slotIndex];
+        syncPasswordField();
+      });
+    }
+
+    if (nextBtn) {
+      nextBtn.addEventListener("click", () => {
+        if (appState.password.length >= 4 && appState.rulesResolved) {
+          goToStage(3);
+          return;
+        }
+        appState.stageAttempts[2] += 1;
+        dropPatience(10);
+
+        // If they already built 4+ chars while rules were contradicting, speed-resolve on 2nd click
+        if (appState.password.length >= 4 && appState.stageAttempts[2] >= 2) {
+          appState.rulesContradictActive = true;
+          appState.rulesResolved = true;
+          renderPasswordRules();
+          goToStage(3);
+          return;
+        }
+
+        // Hidden fallback: after 5 tries, auto-complete a valid password and advance
+        if (appState.stageAttempts[2] >= 5) {
+          while (appState.password.length < 4) {
+            appState.password += SLOT_CHARS[appState.password.length];
+          }
+          appState.rulesContradictActive = true;
+          appState.rulesResolved = true;
+          syncPasswordField();
+          showMessage("Security committee gave up. Password force-approved!", false);
+          goToStage(3);
+          return;
+        }
+
+        if (appState.password.length < 4) {
+          showMessage(
+            `Password only has ${appState.password.length} chars (need 4). Click ADD CHARACTER! (${appState.stageAttempts[2]}/5)`,
+            true
+          );
+        } else {
+          showMessage("Hold on — our legal team is still arguing about vowels. Try again in a sec!", true);
+        }
+      });
+    }
+  }
+
+  /* ========================================================================
+     6. STAGE 3: RUNAWAY SUBMIT BUTTON (5 DODGES THEN CATCHABLE)
+     ======================================================================== */
+  function updateRunawayUI() {
+    const btn = getEl("runaway-submit-btn");
+    const counter = getEl("dodge-counter");
+    const remaining = Math.max(0, 5 - appState.dodges);
+    if (counter) counter.textContent = String(remaining);
+    if (!btn) return;
+    const labelIdx = Math.min(appState.dodges, DODGE_LABELS.length - 1);
+    btn.textContent = DODGE_LABELS[labelIdx];
+    if (appState.dodges >= 5 || appState.calmMode) {
+      btn.classList.add("catchable");
+      if (appState.dodges >= 5) btn.textContent = "Ok fine";
+    } else {
+      btn.classList.remove("catchable");
+    }
+  }
+
+  // Gag: button leaps away inside the arena up to 5 times
+  function dodgeSubmitButton() {
+    if (appState.calmMode || appState.dodges >= 5) return;
+    const arena = getEl("runaway-arena");
+    const btn = getEl("runaway-submit-btn");
+    if (!arena || !btn) return;
+
+    appState.dodges += 1;
+    dropPatience(5);
+
+    const arenaW = arena.clientWidth;
+    const arenaH = arena.clientHeight;
+    const btnW = btn.offsetWidth || 100;
+    const btnH = btn.offsetHeight || 44;
+
+    const minX = btnW / 2 + 16;
+    const maxX = Math.max(minX + 10, arenaW - btnW / 2 - 16);
+    const minY = btnH / 2 + 14;
+    const maxY = Math.max(minY + 10, arenaH - btnH / 2 - 14);
+
+    const curX = parseFloat(btn.style.left) || arenaW / 2;
+    const curY = parseFloat(btn.style.top) || arenaH / 2;
+
+    let nextX = minX + Math.random() * (maxX - minX);
+    let nextY = minY + Math.random() * (maxY - minY);
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      const candX = minX + Math.random() * (maxX - minX);
+      const candY = minY + Math.random() * (maxY - minY);
+      if (Math.hypot(candX - curX, candY - curY) >= 95) {
+        nextX = candX;
+        nextY = candY;
+        break;
+      }
+    }
+
+    btn.style.left = `${Math.round(nextX)}px`;
+    btn.style.top = `${Math.round(nextY)}px`;
+    updateRunawayUI();
+  }
+
+  function onEnterStage3() {
+    appState.dodges = 0;
+    const sumUser = getEl("summary-user");
+    const sumPass = getEl("summary-pass");
+    const btn = getEl("runaway-submit-btn");
+    if (sumUser) sumUser.textContent = `${scrambleUsername(appState.username)} (definitely ${appState.username})`;
+    if (sumPass) sumPass.textContent = "•".repeat(Math.max(4, appState.password.length));
+    if (btn) {
+      btn.style.left = "50%";
+      btn.style.top = "50%";
+    }
+    updateRunawayUI();
+  }
+
+  function initStage3() {
+    const btn = getEl("runaway-submit-btn");
+    if (!btn) return;
+
+    btn.addEventListener("mouseenter", () => {
+      dodgeSubmitButton();
+    });
+
+    btn.addEventListener("click", () => {
+      if (appState.dodges < 5 && !appState.calmMode) {
+        dodgeSubmitButton();
+        return;
+      }
+      goToStage(4);
+    });
+  }
+
+  /* ========================================================================
+     7. STAGE 4: CAPTCHA FROM HELL (ANY ANSWER PASSES ON TRY 3)
+     ======================================================================== */
+  function renderCaptchaGrid() {
+    const grid = getEl("captcha-grid");
+    const promptEl = getEl("captcha-prompt");
+    const triesEl = getEl("captcha-tries");
+    if (!grid) return;
+
+    const promptIdx = Math.min(appState.captchaAttempts, CAPTCHA_PROMPTS.length - 1);
+    if (promptEl) promptEl.textContent = CAPTCHA_PROMPTS[promptIdx];
+    if (triesEl) triesEl.textContent = `Attempt ${Math.min(appState.captchaAttempts + 1, 3)} of 3`;
+
+    grid.innerHTML = "";
+    CAPTCHA_TILES.forEach((tile) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "captcha-tile";
+      if (appState.captchaSelected.includes(tile.id)) {
+        btn.classList.add("selected");
+      }
+      btn.innerHTML = `<span>${tile.emoji}</span><span class="tile-label">${tile.label}</span>`;
+      btn.addEventListener("click", () => {
+        if (appState.captchaSelected.includes(tile.id)) {
+          appState.captchaSelected = appState.captchaSelected.filter((id) => id !== tile.id);
+          btn.classList.remove("selected");
+        } else {
+          appState.captchaSelected.push(tile.id);
+          btn.classList.add("selected");
+        }
+      });
+      grid.appendChild(btn);
+    });
+  }
+
+  function onEnterStage4() {
+    appState.captchaAttempts = 0;
+    appState.captchaSelected = [];
+    renderCaptchaGrid();
+  }
+
+  function initStage4() {
+    const verifyBtn = getEl("captcha-verify-btn");
+    if (!verifyBtn) return;
+
+    verifyBtn.addEventListener("click", () => {
+      appState.captchaAttempts += 1;
+      dropPatience(10);
+
+      if (appState.captchaAttempts === 1) {
+        appState.captchaSelected = [];
+        renderCaptchaGrid();
+        showMessage("Wrong. Clearly Wet Sock & PC Load Letter are peak Monday. Try again.", true);
+        return;
+      }
+      if (appState.captchaAttempts === 2) {
+        appState.captchaSelected = [];
+        renderCaptchaGrid();
+        showMessage("Close, yet you completely overlooked the existential weight of 6:00 AM. One last try!", true);
+        return;
+      }
+
+      // 3rd attempt always passes with sarcasm
+      showMessage("Fine. Technically you could be a very persistent raccoon, but we'll allow it.", false);
+      goToStage(5);
+    });
+  }
+
+  /* ========================================================================
+     8. STAGE 5: REVERSE AGE VERIFICATION SLIDER
+     ======================================================================== */
+  function renderAgeSlider() {
+    const display = getEl("age-value-display");
+    const verdict = getEl("age-verdict");
+    const fill = getEl("reverse-slider-fill");
+    const thumb = getEl("reverse-slider-thumb");
+    const track = getEl("reverse-slider-track");
+
+    const age = appState.age;
+    if (display) display.textContent = String(age);
+    if (fill) fill.style.width = `${age}%`;
+    if (thumb) {
+      thumb.style.left = `${age}%`;
+      thumb.textContent = age >= 18 ? "🧑" : "👶";
+    }
+    if (track) track.setAttribute("aria-valuenow", String(age));
+    if (verdict) {
+      if (age >= 65) verdict.textContent = "(Suspiciously ancient, yet legal.)";
+      else if (age >= 18) verdict.textContent = "(18+! Barely legal in this timeline.)";
+      else verdict.textContent = "(Too young. Go away.)";
+    }
+  }
+
+  function onEnterStage5() {
+    appState.age = 5;
+    appState.sliderDragging = false;
+    renderAgeSlider();
+  }
+
+  function handleSliderDropCheck() {
+    if (appState.age >= 18) {
+      showMessage(`Age ${appState.age} locked in! Hit CONFIRM BIOLOGICAL AGE to enter.`, false);
+      return;
+    }
+    appState.stageAttempts[5] += 1;
+    dropPatience(8);
+
+    // Hidden fallback: after 5 failed drops below 18, time passes and grants age 18
+    if (appState.stageAttempts[5] >= 5) {
+      appState.age = 18;
+      renderAgeSlider();
+      showMessage("So much time passed while you fought the slider that you turned 18!", false);
+      return;
+    }
+    showMessage(
+      `Age ${appState.age}?! Remember: drag LEFT to go UP (or click left side of bar). (${appState.stageAttempts[5]}/5)`,
+      true
+    );
+  }
+
+  function initStage5() {
+    const track = getEl("reverse-slider-track");
+    const nextBtn = getEl("stage-5-next-btn");
+
+    if (track) {
+      track.addEventListener("pointerdown", (event) => {
+        const rect = track.getBoundingClientRect();
+        appState.sliderDragging = true;
+        appState.sliderStartX = event.clientX;
+        // Clicking the track jumps inversely so even single-clicks follow reverse physics
+        if (rect.width > 0) {
+          const ratio = (event.clientX - rect.left) / rect.width;
+          appState.age = Math.max(0, Math.min(100, Math.round((1 - ratio) * 100)));
+          appState.sliderStartAge = appState.age;
+          renderAgeSlider();
+        }
+        if (track.setPointerCapture) {
+          try {
+            track.setPointerCapture(event.pointerId);
+          } catch (_err) {
+            // Safe ignore if synthetic pointer
+          }
+        }
+      });
+
+      track.addEventListener("pointermove", (event) => {
+        if (!appState.sliderDragging) return;
+        const rect = track.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const deltaPx = event.clientX - appState.sliderStartX;
+        const deltaPct = (deltaPx / rect.width) * 100;
+        // Gag: dragging right decreases age; dragging left increases age
+        appState.age = Math.max(0, Math.min(100, Math.round(appState.sliderStartAge - deltaPct)));
+        renderAgeSlider();
+      });
+
+      track.addEventListener("pointerup", () => {
+        if (!appState.sliderDragging) return;
+        appState.sliderDragging = false;
+        handleSliderDropCheck();
+      });
+
+      // Keyboard fallback for accessibility
+      track.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+          appState.age = Math.min(100, appState.age + 5);
+          renderAgeSlider();
+        } else if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+          appState.age = Math.max(0, appState.age - 5);
+          renderAgeSlider();
+        }
+      });
+    }
+
+    if (nextBtn) {
+      nextBtn.addEventListener("click", () => {
+        if (appState.age >= 18) {
+          goToStage(6);
+          return;
+        }
+        handleSliderDropCheck();
+      });
+    }
+  }
+
+  /* ========================================================================
+     9. STAGE 6: BACKWARDS LOADER + CONFETTI BURST + WELCOME + LOG OUT
+     ======================================================================== */
+  // Pure Canvas confetti burst (no external libraries)
+  function launchConfettiBurst() {
+    const canvas = getEl("confetti-canvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const colors = ["#ff00cc", "#39ff14", "#ffff00", "#00ffff", "#ff5500", "#ffffff"];
+    const pieces = Array.from({ length: 110 }, () => ({
+      x: canvas.width / 2 + (Math.random() - 0.5) * 160,
+      y: canvas.height * 0.4,
+      vx: (Math.random() - 0.5) * 13,
+      vy: Math.random() * -12 - 3,
+      size: Math.random() * 9 + 5,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      rot: Math.random() * Math.PI * 2,
+      vRot: (Math.random() - 0.5) * 0.25
+    }));
+
+    let frame = 0;
+    function tick() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      pieces.forEach((p) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.34;
+        p.rot += p.vRot;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+        ctx.restore();
+      });
+      frame += 1;
+      if (frame < 160) {
+        appState.timers.confettiRaf = requestAnimationFrame(tick);
+      } else {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+    cancelAnimationFrame(appState.timers.confettiRaf);
+    appState.timers.confettiRaf = requestAnimationFrame(tick);
+  }
+
+  function revealWelcomePanel() {
+    const loaderPanel = getEl("reverse-loader-panel");
+    const welcomePanel = getEl("welcome-panel");
+    const nameEl = getEl("welcome-username");
+    const timeEl = getEl("time-spent-stat");
+
+    if (loaderPanel) loaderPanel.classList.add("hidden");
+    if (welcomePanel) welcomePanel.classList.remove("hidden");
+    if (nameEl) nameEl.textContent = appState.username || "Brave Soul";
+    if (timeEl) {
+      const secs = Math.max(1, Math.round((Date.now() - appState.startTimeMs) / 1000));
+      timeEl.textContent = `${secs}s`;
+    }
+    launchConfettiBurst();
+  }
+
+  // Gag: loading bar counts backwards before snapping to 100%
+  function onEnterStage6() {
+    const loaderPanel = getEl("reverse-loader-panel");
+    const welcomePanel = getEl("welcome-panel");
+    const barFill = getEl("loader-bar-fill");
+    const pctText = getEl("loader-percent");
+    const statusText = getEl("loader-status-text");
+
+    if (loaderPanel) loaderPanel.classList.remove("hidden");
+    if (welcomePanel) welcomePanel.classList.add("hidden");
+
+    let progress = 99;
+    clearInterval(appState.timers.loader);
+
+    if (appState.calmMode) {
+      revealWelcomePanel();
+      return;
+    }
+
+    appState.timers.loader = setInterval(() => {
+      progress -= 9;
+      if (barFill) barFill.style.width = `${Math.max(0, progress)}%`;
+      if (pctText) pctText.textContent = `${progress}%`;
+
+      if (statusText) {
+        if (progress > 60) statusText.textContent = "Un-downloading your session tokens...";
+        else if (progress > 20) statusText.textContent = "Wait... why is it going backwards?";
+        else if (progress > 0) statusText.textContent = "Forgetting everything you just typed...";
+        else statusText.textContent = "SYKE! Overflowed to 100%!";
+      }
+
+      if (progress <= -9) {
+        clearInterval(appState.timers.loader);
+        if (barFill) barFill.style.width = "100%";
+        if (pctText) pctText.textContent = "100%";
+        setTimeout(revealWelcomePanel, 300);
+      }
+    }, 180);
+  }
+
+  function initStage6() {
+    const logoutBtn = getEl("logout-btn");
+    if (!logoutBtn) return;
+    logoutBtn.addEventListener("click", resetAll);
+  }
+
+  /* ========================================================================
+     10. EXTRAS & SAFE CHAOS GAGS (1 function per gag)
+     ======================================================================== */
+
+  // Gag: Custom laggy emoji cursor trailing real pointer by ~200ms
+  function initLaggyCursor() {
+    const cursorEl = getEl("laggy-cursor");
+    if (!cursorEl) return;
+
+    window.addEventListener("mousemove", (event) => {
+      appState.cursorQueue.push({ x: event.clientX, y: event.clientY, t: performance.now() });
+    });
+
+    function updateCursor() {
+      if (!appState.calmMode && !appState.konamiPretty && appState.cursorQueue.length > 0) {
+        const targetTime = performance.now() - 200;
+        while (appState.cursorQueue.length > 1 && appState.cursorQueue[1].t <= targetTime) {
+          appState.cursorQueue.shift();
+        }
+        const pt = appState.cursorQueue[0];
+        if (pt && pt.t <= targetTime + 30) {
+          appState.cursorPos.x = pt.x;
+          appState.cursorPos.y = pt.y;
+        }
+        cursorEl.style.left = `${appState.cursorPos.x}px`;
+        cursorEl.style.top = `${appState.cursorPos.y}px`;
+      }
+      appState.timers.cursorRaf = requestAnimationFrame(updateCursor);
+    }
+    appState.timers.cursorRaf = requestAnimationFrame(updateCursor);
+  }
+
+  // Gag: Tab title cycles constantly with passive-aggressive phrases
+  function initTabTitleChaos() {
+    setInterval(() => {
+      if (appState.calmMode || appState.konamiPretty) {
+        document.title = "Just Log In™ (Calm)";
+        return;
+      }
+      appState.titleIndex = (appState.titleIndex + 1) % TAB_TITLES.length;
+      document.title = TAB_TITLES[appState.titleIndex];
+    }, 1400);
+  }
+
+  // Gag: Sound-free visual glitches (swap stickers or briefly mirror title)
+  function initRandomGlitches() {
+    setInterval(() => {
+      if (appState.calmMode || appState.konamiPretty) return;
+
+      const stickerRow = getEl("sticker-row");
+      const titleEl = getEl("app-title");
+      const roll = Math.random();
+
+      if (roll < 0.5 && stickerRow && stickerRow.children.length >= 2) {
+        const first = stickerRow.children[0];
+        const last = stickerRow.children[stickerRow.children.length - 1];
+        stickerRow.insertBefore(last, first);
+      } else if (titleEl) {
+        titleEl.classList.add("glitch-mirrored");
+        clearTimeout(appState.timers.glitchRestore);
+        appState.timers.glitchRestore = setTimeout(() => {
+          titleEl.classList.remove("glitch-mirrored");
+        }, 850);
+      }
+    }, 4500);
+  }
+
+  // Gag: Custom fake right-click menu with joke options (never blocks in Calm Mode)
+  function initFakeContextMenu() {
+    const menu = getEl("fake-context-menu");
+    if (!menu) return;
+
+    document.addEventListener("contextmenu", (event) => {
+      if (appState.calmMode) return;
+      event.preventDefault();
+      const maxX = Math.max(10, window.innerWidth - 245);
+      const maxY = Math.max(10, window.innerHeight - 190);
+      menu.style.left = `${Math.min(event.clientX, maxX)}px`;
+      menu.style.top = `${Math.min(event.clientY, maxY)}px`;
+      menu.classList.remove("hidden");
+    });
+
+    document.addEventListener("click", (event) => {
+      if (!menu.contains(event.target)) {
+        menu.classList.add("hidden");
+      }
+    });
+
+    menu.addEventListener("click", (event) => {
+      const item = event.target.closest("li");
+      if (!item) return;
+      const action = item.getAttribute("data-action");
+      menu.classList.add("hidden");
+
+      if (action === "copy") {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText("Nice try").catch(() => {});
+        }
+        showMessage('Copied "Nice try" to your clipboard (mentally).', false);
+      } else if (action === "inspect") {
+        showMessage("Inspect Element is locked behind Enterprise Platinum™.", true);
+      } else if (action === "worse") {
+        document.body.classList.toggle("extra-worse");
+        showMessage("Toggled extra visual suffering.", true);
+      } else if (action === "calm") {
+        toggleCalmMode();
+      } else if (action === "logout") {
+        showMessage("You aren't even logged in yet, slow down!", true);
+      }
+    });
+  }
+
+  // Gag: Konami code makes the entire UI sleek and pretty for 3 seconds
+  function initKonamiEasterEgg() {
+    const banner = getEl("mode-banner");
+
+    document.addEventListener("keydown", (event) => {
+      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      const expected = KONAMI_SEQUENCE[appState.konamiIndex];
+
+      if (key === expected) {
+        appState.konamiIndex += 1;
+        if (appState.konamiIndex === KONAMI_SEQUENCE.length) {
+          appState.konamiIndex = 0;
+          appState.konamiPretty = true;
+          document.body.classList.add("konami-pretty");
+          if (banner) {
+            banner.textContent = "✨ Konami Code! Enjoy 3 seconds of competent UI ✨";
+            banner.classList.remove("hidden");
+          }
+          clearTimeout(appState.timers.konami);
+          appState.timers.konami = setTimeout(() => {
+            appState.konamiPretty = false;
+            document.body.classList.remove("konami-pretty");
+            if (banner && !appState.calmMode) banner.classList.add("hidden");
+          }, 3000);
+        }
+      } else {
+        appState.konamiIndex = key === KONAMI_SEQUENCE[0] ? 1 : 0;
+      }
+    });
+  }
+
+  // Safety requirement: Secret Calm Mode toggle (Alt+C or Ctrl+Shift+X)
+  function toggleCalmMode() {
+    appState.calmMode = !appState.calmMode;
+    document.body.classList.toggle("calm-mode", appState.calmMode);
+    const banner = getEl("mode-banner");
+    if (banner) {
+      if (appState.calmMode) {
+        banner.textContent = "🧘 Calm Mode Active (Alt+C to resume chaos)";
+        banner.classList.remove("hidden");
+      } else if (!appState.konamiPretty) {
+        banner.classList.add("hidden");
+      }
+    }
+    if (appState.currentStage === 3) updateRunawayUI();
+  }
+
+  function initCalmModeShortcut() {
+    document.addEventListener("keydown", (event) => {
+      const isAltC = event.altKey && event.key.toLowerCase() === "c";
+      const isCtrlShiftX = event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "x";
+      if (isAltC || isCtrlShiftX) {
+        event.preventDefault();
+        toggleCalmMode();
+      }
+    });
+  }
+
+  // Gag: Fake ad popups & hostile cookie banner
+  function initFakeAdsAndCookies() {
+    document.querySelectorAll(".ad-close-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const adId = btn.getAttribute("data-ad");
+        const adEl = adId ? getEl(adId) : null;
+        if (adEl) adEl.classList.add("hidden");
+      });
+    });
+
+    document.querySelectorAll(".ad-action-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const quip = btn.getAttribute("data-quip") || "Ad successfully wasted 1 second of your life.";
+        showMessage(quip, true);
+      });
+    });
+
+    const acceptBtn = getEl("cookie-accept-btn");
+    const rejectBtn = getEl("cookie-reject-btn");
+    const banner = getEl("cookie-banner");
+
+    if (acceptBtn && banner) {
+      acceptBtn.addEventListener("click", () => {
+        banner.classList.add("hidden");
+        showMessage("Cookies accepted! Thank you for donating your digital aura.", false);
+      });
+    }
+
+    if (rejectBtn && banner) {
+      rejectBtn.addEventListener("click", () => {
+        banner.classList.remove("shake-once");
+        void banner.offsetWidth;
+        banner.classList.add("shake-once");
+        showMessage("That giant REJECT button is purely decorative. Look closely for 'accept'.", true);
+      });
+    }
+  }
+
+  // Gag: Sarcastic Live Support Bot
+  function initSupportBot() {
+    const toggleBtn = getEl("support-toggle-btn");
+    const bodyEl = getEl("support-body");
+    const askBtn = getEl("support-ask-btn");
+    const msgEl = getEl("support-msg");
+
+    if (toggleBtn && bodyEl) {
+      toggleBtn.addEventListener("click", () => {
+        bodyEl.classList.toggle("hidden");
+      });
+    }
+
+    if (askBtn && msgEl) {
+      askBtn.addEventListener("click", () => {
+        appState.supportIndex = (appState.supportIndex + 1) % SUPPORT_QUIPS.length;
+        msgEl.textContent = SUPPORT_QUIPS[appState.supportIndex];
+      });
+    }
+  }
+
+  /* ========================================================================
+     11. FULL RESET FUNCTION (REQUIRED BY GUARDRAILS)
+     ======================================================================== */
+  function resetAll() {
+    clearTimeout(appState.timers.ruleContradict);
+    clearTimeout(appState.timers.ruleResolve);
+    clearTimeout(appState.timers.konami);
+    clearTimeout(appState.timers.glitchRestore);
+    clearInterval(appState.timers.slotSpin);
+    clearInterval(appState.timers.loader);
+    cancelAnimationFrame(appState.timers.confettiRaf);
+
+    const canvas = getEl("confetti-canvas");
+    if (canvas) {
+      const ctx = canvas.getContext("2d");
+      if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    appState.currentStage = 1;
+    appState.startTimeMs = Date.now();
+    appState.patience = 100;
+    appState.username = "";
+    appState.lastScrambled = "";
+    appState.password = "";
+    appState.slotIndex = 0;
+    appState.slotSpinning = false;
+    appState.rulesContradictActive = false;
+    appState.rulesResolved = false;
+    appState.dodges = 0;
+    appState.captchaAttempts = 0;
+    appState.captchaSelected = [];
+    appState.age = 5;
+    appState.sliderDragging = false;
+    appState.stageAttempts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+
+    document.body.classList.remove("extra-worse");
+    const meter = getEl("frustration-meter");
+    if (meter) meter.textContent = "Patience Left: 100%";
+
+    const userField = getEl("username-input");
+    if (userField) userField.value = "";
+    const pwField = getEl("password-readonly");
+    if (pwField) pwField.value = "";
+
+    const kbBox = getEl("mouse-keyboard");
+    if (kbBox) kbBox.classList.add("hidden");
+    buildMouseKeyboard();
+
+    const ad1 = getEl("ad-ram");
+    const ad2 = getEl("ad-singles");
+    const cookieBanner = getEl("cookie-banner");
+    if (ad1) ad1.classList.remove("hidden");
+    if (ad2) ad2.classList.remove("hidden");
+    if (cookieBanner) cookieBanner.classList.remove("hidden");
+
+    goToStage(1);
+  }
+
+  /* ========================================================================
+     12. BOOTSTRAP APPLICATION
+     ======================================================================== */
+  initStage1();
+  initStage2();
+  initStage3();
+  initStage4();
+  initStage5();
+  initStage6();
+
+  initLaggyCursor();
+  initTabTitleChaos();
+  initRandomGlitches();
+  initFakeContextMenu();
+  initKonamiEasterEgg();
+  initCalmModeShortcut();
+  initFakeAdsAndCookies();
+  initSupportBot();
+
+  goToStage(1);
+});

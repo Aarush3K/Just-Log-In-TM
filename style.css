@@ -1,0 +1,1186 @@
+/* ==========================================================================
+   Just Log In™ - Intentionally Terrible (Yet Safe & Completable) Stylesheet
+   ========================================================================== */
+
+* {
+  box-sizing: border-box;
+}
+
+:root {
+  --neon-pink: #ff00cc;
+  --neon-lime: #39ff14;
+  --neon-yellow: #ffff00;
+  --neon-cyan: #00ffff;
+  --neon-orange: #ff5500;
+  --garish-purple: #6b00b6;
+}
+
+body {
+  margin: 0;
+  padding: 44px 16px 110px;
+  min-height: 100vh;
+  font-family: "Times New Roman", Times, serif;
+  color: #110033;
+  overflow-x: hidden;
+  position: relative;
+  cursor: crosshair;
+}
+
+/* Tiled 90s GIF-style background with slow, safe hue-rotation (< 0.1Hz) */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background-color: #20ff40;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' fill='%2339ff14'/%3E%3Crect x='0' y='0' width='48' height='48' fill='%23ff00cc' fill-opacity='0.35'/%3E%3Crect x='48' y='48' width='48' height='48' fill='%2300ffff' fill-opacity='0.45'/%3E%3Ccircle cx='24' cy='24' r='10' fill='%23ffff00'/%3E%3Cpolygon points='72,10 80,32 60,18 84,18 64,32' fill='%23ff00cc'/%3E%3Ctext x='8' y='78' font-family='monospace' font-size='16' fill='%236b00b6'%3E%3F!%3C/text%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 96px 96px;
+  animation: slowHueShift 18s linear infinite;
+}
+
+@keyframes slowHueShift {
+  0% {
+    filter: hue-rotate(0deg);
+  }
+  100% {
+    filter: hue-rotate(360deg);
+  }
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ==========================================================================
+   5+ Mismatched Fonts & Clashing Sizes
+   ========================================================================== */
+
+.font-comic {
+  font-family: "Comic Sans MS", "Comic Sans", cursive, sans-serif;
+}
+
+.font-papyrus {
+  font-family: "Papyrus", "Copperplate", fantasy, serif;
+}
+
+.font-impact {
+  font-family: "Impact", "Arial Black", sans-serif;
+  letter-spacing: 1px;
+}
+
+.font-times {
+  font-family: "Times New Roman", Times, Georgia, serif;
+}
+
+.font-pixel {
+  font-family: "Lucida Console", "Consolas", "Courier New", monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* ==========================================================================
+   Custom Laggy Emoji Cursor & Confetti Canvas
+   ========================================================================== */
+
+.laggy-cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  font-size: 30px;
+  pointer-events: none;
+  z-index: 9999;
+  transform: translate(-50%, -50%);
+  text-shadow: 2px 2px 0 var(--neon-cyan), -2px -2px 0 var(--neon-pink);
+  user-select: none;
+}
+
+.confetti-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 9500;
+}
+
+.mode-banner {
+  position: fixed;
+  top: 44px;
+  right: 16px;
+  z-index: 9600;
+  background: #111827;
+  color: #f9fafb;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+
+/* ==========================================================================
+   Marquee Banners
+   ========================================================================== */
+
+.marquee-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 32px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  z-index: 800;
+  border-top: 3px dashed var(--neon-pink);
+  border-bottom: 3px dashed var(--neon-yellow);
+  background: var(--garish-purple);
+  color: var(--neon-yellow);
+  font-family: "Impact", "Arial Black", sans-serif;
+  font-size: 16px;
+}
+
+.marquee-top {
+  top: 0;
+}
+
+.marquee-bottom {
+  bottom: 0;
+  background: var(--neon-cyan);
+  color: var(--neon-pink);
+  border-color: var(--neon-orange);
+  font-family: "Comic Sans MS", cursive;
+  font-size: 14px;
+}
+
+.marquee-track {
+  display: flex;
+  white-space: nowrap;
+  animation: marqueeScroll 24s linear infinite;
+}
+
+@keyframes marqueeScroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+/* ==========================================================================
+   Main Layout & Overlapping Stickers
+   ========================================================================== */
+
+.chaos-wrapper {
+  max-width: 1120px;
+  margin: 0 auto;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.sticker-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: -10px;
+  z-index: 15;
+}
+
+.sticker {
+  padding: 6px 12px;
+  border: 4px ridge #ffffff;
+  font-size: 13px;
+  font-weight: bold;
+  box-shadow: 5px 5px 0 #000000;
+  transition: transform 0.25s ease;
+}
+
+.sticker-pink {
+  background: var(--neon-pink);
+  color: var(--neon-lime);
+  font-family: "Comic Sans MS", cursive;
+  transform: rotate(-4deg);
+}
+
+.sticker-yellow {
+  background: var(--neon-yellow);
+  color: var(--neon-cyan);
+  text-shadow: 1px 1px 0 #000080;
+  font-family: "Impact", sans-serif;
+  transform: rotate(3deg) translateY(6px);
+}
+
+.sticker-cyan {
+  background: var(--neon-cyan);
+  color: #8800ff;
+  font-family: "Papyrus", fantasy;
+  transform: rotate(-2.5deg);
+}
+
+/* ==========================================================================
+   Main Login Card
+   ========================================================================== */
+
+.login-card {
+  width: 100%;
+  max-width: 600px;
+  background: linear-gradient(135deg, var(--neon-lime) 0%, var(--neon-cyan) 50%, var(--neon-yellow) 100%);
+  border: 8px groove var(--neon-pink);
+  box-shadow: 14px 14px 0 var(--garish-purple), -6px -6px 0 var(--neon-orange);
+  padding: 24px 26px 28px;
+  transform: rotate(-0.8deg);
+  position: relative;
+  z-index: 10;
+}
+
+.card-header {
+  border-bottom: 4px dotted var(--neon-pink);
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+}
+
+.glitch-title {
+  margin: 0;
+  line-height: 1.05;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.glitch-title span:nth-child(1) {
+  font-size: 38px;
+  color: var(--neon-pink);
+  background: var(--neon-yellow);
+  padding: 2px 8px;
+  transform: rotate(-3deg);
+  display: inline-block;
+}
+
+.glitch-title span:nth-child(2) {
+  font-size: 26px;
+  color: #0000aa;
+  background: var(--neon-lime);
+  padding: 2px 10px;
+  transform: rotate(4deg);
+  display: inline-block;
+}
+
+.glitch-title span:nth-child(3) {
+  font-size: 44px;
+  color: var(--neon-yellow);
+  background: #ff0055;
+  padding: 0 10px;
+  transform: rotate(-2deg);
+  display: inline-block;
+}
+
+.subtitle {
+  margin: 8px 0 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Intentionally questionable contrast on quip (safe since instructions stay readable) */
+.low-contrast-quip {
+  font-size: 13px;
+  color: #5ce65c;
+  background: #39ff14;
+  padding: 2px 6px;
+}
+
+.frustration-meter {
+  font-family: "Lucida Console", monospace;
+  font-size: 12px;
+  background: #000;
+  color: var(--neon-lime);
+  padding: 3px 8px;
+  border: 2px solid var(--neon-pink);
+}
+
+/* Lying progress bar */
+.progress-wrap {
+  background: rgba(255, 255, 255, 0.65);
+  border: 3px solid #000;
+  padding: 8px 10px;
+  margin-bottom: 14px;
+  transform: rotate(0.7deg);
+}
+
+.progress-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 5px;
+  color: #111;
+}
+
+.progress-track {
+  height: 16px;
+  background: #111;
+  border: 2px inset var(--neon-cyan);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  width: 18%;
+  background: repeating-linear-gradient(
+    45deg,
+    var(--neon-pink),
+    var(--neon-pink) 10px,
+    var(--neon-yellow) 10px,
+    var(--neon-yellow) 20px
+  );
+  transition: width 0.35s ease;
+}
+
+.stage-message {
+  background: #000000;
+  color: var(--neon-yellow);
+  border: 3px dashed var(--neon-pink);
+  padding: 9px 12px;
+  margin-bottom: 14px;
+  font-family: "Comic Sans MS", cursive;
+  font-size: 14px;
+}
+
+/* Stage shared styling */
+.stage {
+  background: rgba(255, 255, 255, 0.78);
+  border: 4px outset var(--neon-cyan);
+  padding: 16px;
+}
+
+.stage-heading {
+  margin: 0 0 8px;
+  font-size: 24px;
+  color: #8b008b;
+  transform: rotate(-0.6deg);
+}
+
+.stage-hint {
+  margin: 0 0 14px;
+  font-size: 15px;
+  color: #111;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.field-group label {
+  font-size: 18px;
+  color: #d40078;
+}
+
+.chaos-input {
+  width: 100%;
+  padding: 11px 12px;
+  font-size: 18px;
+  border: 4px inset var(--neon-pink);
+  background: #ffffaa;
+  color: #0000ff;
+  transform: rotate(0.6deg);
+}
+
+.chaos-input::placeholder {
+  color: #ff00cc;
+  opacity: 0.75;
+}
+
+.helper-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tiny-whisper {
+  font-size: 12px;
+  color: #333;
+}
+
+.stage-actions {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* ==========================================================================
+   Buttons
+   ========================================================================== */
+
+.chaos-btn {
+  padding: 11px 18px;
+  font-size: 17px;
+  border: 4px outset #fff;
+  box-shadow: 4px 4px 0 #000;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.chaos-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #000;
+}
+
+.btn-lime {
+  background: var(--neon-lime);
+  color: #b30086;
+}
+
+.btn-pink {
+  background: var(--neon-pink);
+  color: var(--neon-yellow);
+}
+
+.btn-yellow {
+  background: var(--neon-yellow);
+  color: #0066ff;
+}
+
+.btn-cyan {
+  background: var(--neon-cyan);
+  color: #9900cc;
+}
+
+.mini-btn {
+  background: var(--neon-yellow);
+  color: #000;
+  border: 2px solid #000;
+  padding: 4px 9px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   Stage 1: Mouse-Only Shuffled Keyboard
+   ========================================================================== */
+
+.mouse-keyboard {
+  margin-top: 12px;
+  background: #1c0038;
+  color: var(--neon-lime);
+  border: 3px solid var(--neon-pink);
+  padding: 10px;
+}
+
+.kb-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  margin-bottom: 8px;
+  gap: 8px;
+}
+
+.kb-special-btn {
+  background: var(--neon-pink);
+  color: #fff;
+  border: 2px solid #fff;
+  padding: 3px 8px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.mouse-kb-keys {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 4px;
+}
+
+.kb-key {
+  background: var(--neon-cyan);
+  color: #000;
+  border: 2px outset #fff;
+  padding: 6px 2px;
+  font-family: "Comic Sans MS", cursive;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.kb-key:hover {
+  background: var(--neon-yellow);
+}
+
+/* ==========================================================================
+   Stage 2: Password Slot Machine & Contradicting Rules
+   ========================================================================== */
+
+.password-display-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.slot-machine {
+  background: #2b004f;
+  border: 5px ridge var(--neon-yellow);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.slot-reels {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.slot-cell {
+  width: 60px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid var(--neon-cyan);
+  background: #000;
+  color: var(--neon-lime);
+  font-size: 26px;
+}
+
+.slot-active {
+  width: 74px;
+  height: 74px;
+  font-size: 36px;
+  background: var(--neon-yellow);
+  color: var(--neon-pink);
+  border: 4px solid var(--neon-pink);
+  transform: rotate(-2deg);
+}
+
+.slot-dim {
+  opacity: 0.6;
+}
+
+.slot-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+
+.rules-box {
+  margin-top: 14px;
+  background: #fff0f8;
+  border: 3px dashed #cc0066;
+  padding: 10px 12px;
+}
+
+.rules-title {
+  color: #b30059;
+  font-size: 15px;
+  margin-bottom: 6px;
+}
+
+.rules-list {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 14px;
+}
+
+.rules-list li.rule-pass {
+  color: #007700;
+  font-weight: bold;
+}
+
+.rules-list li.rule-fail {
+  color: #cc0000;
+}
+
+.rules-resolution {
+  margin: 8px 0 0;
+  padding: 6px 8px;
+  background: var(--neon-lime);
+  color: #000;
+  font-weight: bold;
+  font-size: 13px;
+}
+
+/* ==========================================================================
+   Stage 3: Runaway Submit Button Arena
+   ========================================================================== */
+
+.summary-ticket {
+  background: #000;
+  color: var(--neon-cyan);
+  padding: 10px 12px;
+  border: 3px double var(--neon-lime);
+  margin-bottom: 12px;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.runaway-arena {
+  position: relative;
+  width: 100%;
+  height: 190px;
+  background: repeating-linear-gradient(
+    -45deg,
+    #ffe6ff,
+    #ffe6ff 12px,
+    #e6ffff 12px,
+    #e6ffff 24px
+  );
+  border: 4px inset var(--neon-pink);
+  overflow: hidden;
+}
+
+.runaway-btn {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  transition: left 0.14s ease-out, top 0.14s ease-out;
+  white-space: nowrap;
+}
+
+.runaway-btn.catchable {
+  background: var(--neon-lime);
+  color: #000;
+  border-color: #000;
+}
+
+.runaway-btn:active {
+  transform: translate(calc(-50% + 2px), calc(-50% + 2px));
+}
+
+/* ==========================================================================
+   Stage 4: Captcha From Hell
+   ========================================================================== */
+
+.captcha-prompt {
+  margin: 4px 0 6px;
+  font-size: 21px;
+  background: var(--neon-yellow);
+  color: #b30059;
+  padding: 8px 10px;
+  border: 2px solid #000;
+}
+
+.captcha-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.captcha-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 14px 8px;
+  background: var(--neon-cyan);
+  border: 4px outset #fff;
+  cursor: pointer;
+  font-size: 30px;
+  transition: transform 0.15s ease;
+}
+
+.captcha-tile span.tile-label {
+  font-size: 11px;
+  font-family: "Comic Sans MS", cursive;
+  color: #111;
+}
+
+.captcha-tile.selected {
+  background: var(--neon-pink);
+  border-style: inset;
+  transform: scale(0.95) rotate(-3deg);
+}
+
+.captcha-tile.selected span.tile-label {
+  color: var(--neon-yellow);
+  font-weight: bold;
+}
+
+/* ==========================================================================
+   Stage 5: Reverse Age Verification Slider
+   ========================================================================== */
+
+.age-readout-box {
+  background: #000;
+  color: var(--neon-yellow);
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  border: 3px solid var(--neon-lime);
+}
+
+.age-number {
+  font-size: 32px;
+  color: var(--neon-lime);
+}
+
+.reverse-slider-track {
+  position: relative;
+  width: 100%;
+  height: 36px;
+  background: #222;
+  border: 4px inset var(--neon-cyan);
+  cursor: ew-resize;
+  user-select: none;
+  touch-action: none;
+  margin-bottom: 8px;
+}
+
+.reverse-slider-fill {
+  height: 100%;
+  width: 5%;
+  background: linear-gradient(90deg, var(--neon-pink), var(--neon-lime));
+  pointer-events: none;
+}
+
+.reverse-slider-thumb {
+  position: absolute;
+  top: 50%;
+  left: 5%;
+  transform: translate(-50%, -50%);
+  width: 42px;
+  height: 42px;
+  background: var(--neon-yellow);
+  border: 3px solid #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  pointer-events: none;
+  box-shadow: 3px 3px 0 #000;
+}
+
+/* ==========================================================================
+   Stage 6: Backwards Loader & Welcome
+   ========================================================================== */
+
+.loader-track {
+  width: 100%;
+  height: 28px;
+  background: #000;
+  border: 3px solid var(--neon-pink);
+  margin: 12px 0;
+}
+
+.loader-bar-fill {
+  height: 100%;
+  width: 99%;
+  background: var(--neon-lime);
+  transition: width 0.2s linear;
+}
+
+.loader-percent {
+  font-size: 30px;
+  color: #b30059;
+  text-align: center;
+}
+
+.welcome-panel {
+  text-align: center;
+}
+
+.welcome-heading {
+  font-size: 40px;
+  color: #008000;
+  margin: 0 0 8px;
+  text-shadow: 3px 3px 0 var(--neon-yellow);
+}
+
+.welcome-user {
+  font-size: 22px;
+  margin: 4px 0 10px;
+}
+
+.welcome-name {
+  background: var(--neon-pink);
+  color: var(--neon-yellow);
+  padding: 2px 8px;
+}
+
+.welcome-stats {
+  background: #000;
+  color: var(--neon-lime);
+  padding: 12px;
+  margin: 14px 0;
+  border: 3px dashed var(--neon-cyan);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+/* ==========================================================================
+   Fake Ads & Unhelpful Support Widget
+   ========================================================================== */
+
+.fake-ad {
+  width: 225px;
+  background: #c0c0c0;
+  border: 4px outset #ffffff;
+  box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.85);
+  z-index: 50;
+}
+
+.fake-ad-1 {
+  position: fixed;
+  left: 16px;
+  top: 76px;
+  transform: rotate(-2.5deg);
+}
+
+.fake-ad-2 {
+  position: fixed;
+  right: 16px;
+  top: 120px;
+  transform: rotate(2.8deg);
+}
+
+.ad-titlebar {
+  background: #000080;
+  color: #fff;
+  padding: 4px 7px;
+  font-size: 11px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.ad-close-btn {
+  background: #c0c0c0;
+  color: #000;
+  border: 2px outset #fff;
+  font-weight: bold;
+  cursor: pointer;
+  padding: 0 5px;
+}
+
+.ad-body {
+  padding: 10px;
+  font-size: 13px;
+  color: #000;
+}
+
+.ad-body p {
+  margin: 6px 0 10px;
+}
+
+.ad-action-btn {
+  width: 100%;
+  padding: 6px;
+  background: var(--neon-lime);
+  color: var(--neon-pink);
+  border: 3px outset #fff;
+  cursor: pointer;
+}
+
+.support-bot {
+  position: fixed;
+  right: 16px;
+  bottom: 126px;
+  z-index: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.support-toggle {
+  background: var(--neon-orange);
+  color: var(--neon-yellow);
+  border: 3px outset #fff;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 4px 4px 0 #000;
+}
+
+.support-body {
+  width: 240px;
+  background: #fff;
+  border: 4px solid #000;
+  padding: 10px;
+  margin-top: 6px;
+  box-shadow: 6px 6px 0 var(--neon-pink);
+}
+
+.support-msg {
+  font-size: 13px;
+  margin-bottom: 8px;
+  color: #111;
+}
+
+/* ==========================================================================
+   Fake Cookie Banner
+   ========================================================================== */
+
+.cookie-banner {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: 40px;
+  z-index: 750;
+  background: #14002b;
+  color: var(--neon-yellow);
+  border: 4px solid var(--neon-lime);
+  padding: 10px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.5);
+}
+
+.cookie-text {
+  font-size: 14px;
+  max-width: 560px;
+}
+
+.cookie-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cookie-accept-btn {
+  font-size: 9px;
+  padding: 2px 5px;
+  background: #240046;
+  color: #5c3380;
+  border: 1px solid #3c1860;
+  cursor: pointer;
+}
+
+.cookie-reject-btn {
+  font-size: 20px;
+  padding: 12px 18px;
+  background: var(--neon-pink);
+  color: var(--neon-lime);
+  border: 4px outset #fff;
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   Fake Right-Click Context Menu
+   ========================================================================== */
+
+.fake-context-menu {
+  position: fixed;
+  z-index: 9800;
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  min-width: 230px;
+  background: var(--neon-yellow);
+  border: 3px outset #fff;
+  box-shadow: 6px 6px 0 #000;
+  font-family: "Comic Sans MS", cursive;
+  font-size: 13px;
+}
+
+.fake-context-menu li {
+  padding: 7px 14px;
+  cursor: pointer;
+  color: #000;
+}
+
+.fake-context-menu li:hover {
+  background: var(--neon-pink);
+  color: var(--neon-lime);
+}
+
+/* ==========================================================================
+   Sound-Free Glitch Classes & "Make It Worse"
+   ========================================================================== */
+
+.glitch-mirrored {
+  transform: scaleX(-1) !important;
+}
+
+body.extra-worse .login-card {
+  transform: rotate(2.4deg) skewX(-2deg);
+}
+
+body.extra-worse .stage {
+  font-family: "Comic Sans MS", cursive;
+}
+
+@keyframes gentleShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+
+.shake-once {
+  animation: gentleShake 0.35s ease;
+}
+
+/* ==========================================================================
+   Safe Calm Mode (Alt+C) & Konami Pretty Mode (3s)
+   ========================================================================== */
+
+body.calm-mode,
+body.konami-pretty {
+  cursor: auto;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+body.calm-mode::before {
+  animation: none;
+  background-image: none;
+  background-color: #f1f5f9;
+}
+
+body.konami-pretty::before {
+  animation: none;
+  background-image: none;
+  background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%);
+}
+
+body.calm-mode .laggy-cursor,
+body.calm-mode .fake-ad,
+body.calm-mode .marquee-bar,
+body.konami-pretty .laggy-cursor,
+body.konami-pretty .fake-ad,
+body.konami-pretty .marquee-bar {
+  display: none !important;
+}
+
+body.calm-mode .login-card,
+body.konami-pretty .login-card {
+  transform: none !important;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 16px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.15);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+body.calm-mode .login-card,
+body.calm-mode .stage-heading,
+body.calm-mode .chaos-input,
+body.calm-mode .progress-wrap,
+body.calm-mode .slot-active,
+body.calm-mode .captcha-tile.selected,
+body.konami-pretty .login-card,
+body.konami-pretty .stage-heading,
+body.konami-pretty .chaos-input,
+body.konami-pretty .progress-wrap,
+body.konami-pretty .slot-active,
+body.konami-pretty .captcha-tile.selected {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif !important;
+  transform: none !important;
+}
+
+body.calm-mode .login-card *,
+body.konami-pretty .login-card * {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif !important;
+}
+
+body.calm-mode .glitch-title span,
+body.konami-pretty .glitch-title span {
+  background: transparent;
+  color: #0f172a;
+  font-size: 28px;
+  padding: 0;
+}
+
+body.calm-mode .low-contrast-quip,
+body.konami-pretty .low-contrast-quip {
+  background: transparent;
+  color: #475569;
+}
+
+body.calm-mode .stage,
+body.konami-pretty .stage {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+body.calm-mode .chaos-btn,
+body.konami-pretty .chaos-btn {
+  background: #2563eb;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+body.calm-mode .cookie-banner,
+body.konami-pretty .cookie-banner {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+}
+
+body.calm-mode .cookie-accept-btn,
+body.konami-pretty .cookie-accept-btn {
+  font-size: 13px;
+  padding: 6px 12px;
+  background: #2563eb;
+  color: #fff;
+  border-radius: 6px;
+}
+
+body.calm-mode .cookie-reject-btn,
+body.konami-pretty .cookie-reject-btn {
+  font-size: 13px;
+  padding: 6px 12px;
+  background: #e2e8f0;
+  color: #0f172a;
+  border: none;
+  border-radius: 6px;
+}
+
+/* ==========================================================================
+   Laptop & Smaller Viewport Responsiveness
+   ========================================================================== */
+
+@media (max-width: 1080px) {
+  .fake-ad-1,
+  .fake-ad-2 {
+    position: static;
+    margin-top: 16px;
+    width: 100%;
+    max-width: 320px;
+  }
+
+  .support-bot {
+    bottom: 112px;
+  }
+}
+
+@media (max-width: 640px) {
+  .mouse-kb-keys {
+    grid-template-columns: repeat(6, 1fr);
+  }
+
+  .cookie-reject-btn {
+    font-size: 14px;
+    padding: 8px 10px;
+  }
+}
