@@ -54,17 +54,6 @@ Zero frameworks. Zero build steps. Zero external CDNs. Zero mercy.
 
 ---
 
-## 60-Second Demo Script
-
-- **0:00–0:08 (Hook):** Open `index.html`. Show the hue-shifting background, scrolling marquees, laggy `🫵` cursor, and try clicking the giant **REJECT ALL COOKIES** button (it shakes and refuses).
-- **0:08–0:18 (Stage 1 & 2):** Type a username—point out the `"Enter your password"` placeholder and the scrambled text. Advance to Stage 2, try typing (blocked), spin the slot reel 4 times, and show the contradicting vowel rules resolving in court.
-- **0:18–0:28 (Stage 3):** Chase the Submit button 5 times (`"Submit"` → `"Don't"` → `"Maybe"` → `"Ok fine"`) and click it.
-- **0:28–0:38 (Stage 4):** Attempt the `"feels like Monday"` emoji Captcha twice for sarcastic rejections, then pass on attempt 3.
-- **0:38–0:46 (Stage 5 & Extras):** Fight the backwards age slider up to 18+. Right-click to show the joke context menu, then enter the **Konami Code** (`↑↑↓↓←→←→BA`) for 3 seconds of clean UI before chaos snaps back.
-- **0:46–0:60 (Finale):** Click confirm, watch the loading bar count *backwards* from 99%, burst into confetti on the **Welcome!** screen with the real unscrambled username, and hit **Log Out** to loop cleanly.
-
----
-
 ## License
 
 MIT — see [LICENSE](LICENSE).
