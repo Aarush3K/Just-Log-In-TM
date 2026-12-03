@@ -60,7 +60,8 @@ document.addEventListener("DOMContentLoaded", () => {
       cursorRaf: null,
       popupSpawn: null,
       popupInit1: null,
-      popupInit2: null
+      popupInit2: null,
+      idlePopup: null
     }
   };
 
@@ -1337,8 +1338,73 @@ document.addEventListener("DOMContentLoaded", () => {
       isPageWide: true,
       hasProgress: true,
       patienceCost: 1
+    },
+    {
+      id: "fake-close-trap",
+      title: "SYSTEM_ALERT.EXE",
+      headline: "🛑 Urgent Window Notice!",
+      body: "Click the big button below to dismiss this alert immediately:",
+      btnText: "[ CLOSE AD ]",
+      quip: "Nice try. That's the decoy.",
+      fontClass: "font-comic",
+      extraClass: "fake-close-ppu",
+      isFakeCloseTrap: true,
+      patienceCost: 1
+    },
+    {
+      id: "terms-scroll-trap",
+      title: "TERMS_OF_SUFFERING.PDF",
+      headline: "📜 Terms of Suffering",
+      body: "Scroll all the way to the bottom of this 48px legal box to enable I Agree:",
+      btnText: "I Agree",
+      quip: "Terms of Suffering accepted!",
+      fontClass: "font-times",
+      isPageWide: true,
+      extraClass: "terms-scroll-ppu",
+      isTermsModal: true,
+      isStrictTerms: true,
+      patienceCost: 0
+    },
+    {
+      id: "cursor-battery-trap",
+      title: "CRITICAL_CURSOR_BSOD.SYS",
+      headline: "CRITICAL CURSOR WARNING",
+      body: "Your mouse cursor is running low on battery (3% remaining). Plug in your charger to restore normal pointer speed.",
+      btnText: "Boost Battery (+1%)",
+      quip: "Charging failed: incompatible aura",
+      fontClass: "font-pixel",
+      extraClass: "cursor-battery-ppu",
+      isBatteryModal: true,
+      patienceCost: 1
+    },
+    {
+      id: "spin-wheel-trap",
+      title: "NEWSLETTER_SPIN_WHEEL.EXE",
+      headline: "🎰 Newsletter Spin-the-Wheel!",
+      body: "Spin for a chance at Instant Login, 10% Off Suffering, or a Free Typo!",
+      btnText: "SPIN TO WIN!",
+      quip: "Congratulations! You won an Extra Pop-Up Ad!",
+      fontClass: "font-impact",
+      isPageWide: true,
+      extraClass: "spin-wheel-ppu",
+      isSpinWheel: true,
+      patienceCost: 1
     }
   ];
+
+  const IDLE_PAUSE_TEMPLATE = {
+    id: "idle-pause",
+    title: "NETFLIX_CHECK.SYS",
+    headline: "Are you still watching?",
+    body: "Are you still trying to log in, or did you give up?",
+    btnText: "Yes, I hate myself (Continue)",
+    quip: "Welcome back to your suffering.",
+    fontClass: "font-comic",
+    isPageWide: true,
+    extraClass: "idle-pause-ppu",
+    isIdleContinue: true,
+    patienceCost: 0
+  };
 
   let popupQueue = [];
 
@@ -1368,13 +1434,21 @@ document.addEventListener("DOMContentLoaded", () => {
     return popupQueue.shift();
   }
 
-  function buildPopupElement(template) {
+  function buildPopupElement(template, onCloseCallback) {
     const adEl = document.createElement("aside");
-    adEl.className = `fake-ad${template.isPageWide ? " page-wide-ppu" : ""}`;
+    const extraClasses = [
+      template.isPageWide ? "page-wide-ppu" : "",
+      template.extraClass || ""
+    ]
+      .filter(Boolean)
+      .join(" ");
+    adEl.className = `fake-ad${extraClasses ? ` ${extraClasses}` : ""}`;
     adEl.setAttribute("aria-label", "Fake Advertisement");
 
+    const isFakeClose = template.extraClass === "fake-close-ppu";
+
     const titlebar = document.createElement("div");
-    titlebar.className = `ad-titlebar font-pixel${Math.random() < 0.35 ? " close-left" : ""}`;
+    titlebar.className = `ad-titlebar font-pixel${!isFakeClose && Math.random() < 0.35 ? " close-left" : ""}`;
 
     const titleSpan = document.createElement("span");
     titleSpan.className = "ad-titlebar-text";
@@ -1392,7 +1466,9 @@ document.addEventListener("DOMContentLoaded", () => {
     closeBtn.dataset.maxDodges = String(maxDodges);
 
     titlebar.appendChild(titleSpan);
-    titlebar.appendChild(closeBtn);
+    if (!isFakeClose) {
+      titlebar.appendChild(closeBtn);
+    }
 
     const bodyEl = document.createElement("div");
     bodyEl.className = `ad-body ${template.fontClass}`;
@@ -1426,20 +1502,78 @@ document.addEventListener("DOMContentLoaded", () => {
       bodyEl.appendChild(starsRow);
     }
 
+    let termsBox = null;
     if (template.isTermsModal) {
-      const termsBox = document.createElement("div");
+      termsBox = document.createElement("div");
       termsBox.className = "terms-scroll-box";
-      termsBox.textContent =
-        "Section 1.1: By breathing near this login screen, you agree that your 🫵 cursor lags by 320ms and every button takes 480ms to think about its life choices. " +
-        "Section 2.4: MNNIT MP Hall AC temperatures are legally classified as 'character building'. " +
-        "Section 3.9: Clicking 'Close' does not guarantee closure; it may dodge 0 to 3 times depending on planetary alignment at Avishkar 2026.";
+      termsBox.innerHTML =
+        "<p><strong>Section 1.1:</strong> By breathing near this login screen, you agree that your 🫵 cursor lags by 320ms and every button takes 480ms to contemplate its existence.</p>" +
+        "<p><strong>Section 2.4:</strong> MNNIT MP Hall AC temperatures (14°C in December) are legally classified as 'character building' and non-refundable.</p>" +
+        "<p><strong>Section 3.7:</strong> All 74.9% attendance appeals must be submitted in triplicate to a server that only accepts requests on February 30th.</p>" +
+        "<p><strong>Section 4.9:</strong> Clicking 'Close' does not guarantee closure; the × button may dodge 0 to 3 times depending on planetary alignment at Avishkar 2026.</p>" +
+        "<p><strong>Section 5.0:</strong> Congrats, you actually scrolled to the bottom of a 48px box. You may now click I Agree.</p>";
       bodyEl.appendChild(termsBox);
+    }
+
+    let batteryFlash = null;
+    if (template.isBatteryModal) {
+      const batBar = document.createElement("div");
+      batBar.className = "battery-bar";
+      const batFill = document.createElement("div");
+      batFill.className = "battery-fill";
+      batBar.appendChild(batFill);
+      bodyEl.appendChild(batBar);
+
+      batteryFlash = document.createElement("div");
+      batteryFlash.className = "battery-flash";
+      bodyEl.appendChild(batteryFlash);
+    }
+
+    let wheelDisc = null;
+    let wheelSpins = 0;
+    let wheelSpinning = false;
+    if (template.isSpinWheel) {
+      const wheelWrap = document.createElement("div");
+      wheelWrap.className = "spin-wheel-wrap";
+
+      const pointer = document.createElement("div");
+      pointer.className = "spin-wheel-pointer";
+      pointer.textContent = "▼";
+
+      wheelDisc = document.createElement("div");
+      wheelDisc.className = "spin-wheel-disc";
+
+      const labels = [
+        { cls: "wheel-label-1", text: "Instant Login" },
+        { cls: "wheel-label-2", text: "10% Off Suffering" },
+        { cls: "wheel-label-3", text: "Free Typo" },
+        { cls: "wheel-label-4", text: "Extra Pop-Up Ad" }
+      ];
+      labels.forEach((item) => {
+        const lbl = document.createElement("span");
+        lbl.className = `wheel-label ${item.cls}`;
+        lbl.textContent = item.text;
+        wheelDisc.appendChild(lbl);
+      });
+
+      wheelWrap.appendChild(pointer);
+      wheelWrap.appendChild(wheelDisc);
+      bodyEl.appendChild(wheelWrap);
     }
 
     const actionBtn = document.createElement("button");
     actionBtn.type = "button";
     actionBtn.className = "ad-action-btn";
     actionBtn.textContent = template.btnText;
+
+    if (template.isStrictTerms && termsBox) {
+      actionBtn.disabled = true;
+      termsBox.addEventListener("scroll", () => {
+        if (termsBox.scrollTop + termsBox.clientHeight >= termsBox.scrollHeight - 4) {
+          actionBtn.disabled = false;
+        }
+      });
+    }
 
     let progressFill = null;
     if (template.hasProgress) {
@@ -1451,7 +1585,58 @@ document.addEventListener("DOMContentLoaded", () => {
       bodyEl.appendChild(progWrap);
     }
 
+    let rootNode = adEl;
+    if (template.isPageWide) {
+      const backdrop = document.createElement("div");
+      backdrop.className = "page-wide-backdrop";
+      backdrop.appendChild(adEl);
+      rootNode = backdrop;
+    }
+
     actionBtn.addEventListener("click", () => {
+      if (template.isStrictTerms || template.isIdleContinue) {
+        if (actionBtn.disabled) return;
+        rootNode.remove();
+        if (onCloseCallback) onCloseCallback();
+        showMessage(template.quip, false);
+        return;
+      }
+
+      if (template.isFakeCloseTrap) {
+        if (template.patienceCost) dropPatience(template.patienceCost);
+        spawnPopupAd(true, true);
+        showMessage(template.quip, true);
+        return;
+      }
+
+      if (template.isBatteryModal && batteryFlash) {
+        if (template.patienceCost) dropPatience(template.patienceCost);
+        batteryFlash.textContent = "Charging failed: incompatible aura";
+        showMessage(template.quip, true);
+        setTimeout(() => {
+          batteryFlash.textContent = "";
+        }, 2500);
+        return;
+      }
+
+      if (template.isSpinWheel && wheelDisc) {
+        if (wheelSpinning) return;
+        wheelSpinning = true;
+        actionBtn.disabled = true;
+        wheelSpins += 1;
+        // Wedge 4 ("Extra Pop-Up Ad") spans 270deg..360deg; +45deg aligns its center (315deg) to 0deg pointer
+        const targetDeg = wheelSpins * 1800 + 45;
+        wheelDisc.style.transform = `rotate(${targetDeg}deg)`;
+        setTimeout(() => {
+          wheelSpinning = false;
+          actionBtn.disabled = false;
+          if (template.patienceCost) dropPatience(template.patienceCost);
+          spawnPopupAd(true, true);
+          showMessage(template.quip, true);
+        }, 2200);
+        return;
+      }
+
       if (progressFill) {
         progressFill.style.width = "99%";
       }
@@ -1464,24 +1649,21 @@ document.addEventListener("DOMContentLoaded", () => {
     bodyEl.appendChild(actionBtn);
     adEl.appendChild(titlebar);
     adEl.appendChild(bodyEl);
-
-    let rootNode = adEl;
-    if (template.isPageWide) {
-      const backdrop = document.createElement("div");
-      backdrop.className = "page-wide-backdrop";
-      backdrop.appendChild(adEl);
-      rootNode = backdrop;
+    if (isFakeClose) {
+      adEl.appendChild(closeBtn);
     }
 
-    // Click-only dodging on the microscopic close button (NO hover dodging)
+    // Click-only dodging on the close button (NO hover dodging)
     closeBtn.addEventListener("click", () => {
       if (dodgeCount < maxDodges) {
         dodgeCount += 1;
         closeBtn.dataset.dodges = String(dodgeCount);
         closeBtn.classList.add("dodging");
 
-        const maxLeft = Math.max(8, adEl.clientWidth - closeBtn.offsetWidth - 8);
-        const maxTop = Math.max(6, adEl.clientHeight - closeBtn.offsetHeight - 6);
+        const btnW = closeBtn.offsetWidth || 24;
+        const btnH = closeBtn.offsetHeight || 24;
+        const maxLeft = Math.max(8, adEl.clientWidth - btnW - 8);
+        const maxTop = Math.max(6, adEl.clientHeight - btnH - 6);
         const nextLeft = Math.round(8 + Math.random() * (maxLeft - 8));
         const nextTop = Math.round(6 + Math.random() * (maxTop - 6));
 
@@ -1491,22 +1673,31 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       rootNode.remove();
+      if (onCloseCallback) onCloseCallback();
     });
 
     return { rootNode, adEl };
   }
 
-  function spawnPopupAd(forceStandard) {
+  let lastIdlePopupAt = 0;
+
+  function spawnPopupAd(forceStandard, bypassBlockingOverlay) {
     if (appState.calmMode || appState.konamiPretty) return;
 
     const layer = getEl("popup-ad-layer");
     if (!layer) return;
 
-    const activeCount = layer.querySelectorAll(".fake-ad").length;
-    if (activeCount >= 4) return;
+    // Do not spawn periodic pop-ups while a page-wide modal or idle-pause overlay is open
+    const hasBlockingOverlay = Boolean(
+      layer.querySelector(".page-wide-ppu, .idle-pause-ppu, .page-wide-backdrop")
+    );
+    if (hasBlockingOverlay && !bypassBlockingOverlay) return;
 
-    const hasPageWide = Boolean(layer.querySelector(".page-wide-backdrop"));
-    const allowPageWide = !forceStandard && !hasPageWide && Math.random() < 0.25;
+    // Cap total active floating pop-ups at 2 max
+    const floatingCount = layer.querySelectorAll(".fake-ad:not(.page-wide-ppu):not(.idle-pause-ppu)").length;
+    if (floatingCount >= 2) return;
+
+    const allowPageWide = !forceStandard && !hasBlockingOverlay && Math.random() < 0.25;
     const template = nextPopupTemplate(allowPageWide);
     const { rootNode, adEl } = buildPopupElement(template);
 
@@ -1543,7 +1734,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function scheduleNextPopup() {
     clearTimeout(appState.timers.popupSpawn);
-    const delayMs = 20000 + Math.random() * 8000;
+    const delayMs = 40000 + Math.random() * 15000;
     appState.timers.popupSpawn = setTimeout(() => {
       if (!appState.calmMode && !appState.konamiPretty) {
         spawnPopupAd(false);
@@ -1557,12 +1748,34 @@ document.addEventListener("DOMContentLoaded", () => {
     clearTimeout(appState.timers.popupInit2);
     appState.timers.popupInit1 = setTimeout(() => {
       spawnPopupAd(true);
-    }, 900);
-    if (Math.random() < 0.7) {
-      appState.timers.popupInit2 = setTimeout(() => {
-        spawnPopupAd(true);
-      }, 2400);
-    }
+    }, 4000);
+  }
+
+  function resetIdlePopupTimer() {
+    clearTimeout(appState.timers.idlePopup);
+    appState.timers.idlePopup = setTimeout(() => {
+      if (appState.calmMode || appState.konamiPretty) {
+        resetIdlePopupTimer();
+        return;
+      }
+      const layer = getEl("popup-ad-layer");
+      if (!layer) return;
+
+      const hasBlockingOverlay = Boolean(
+        layer.querySelector(".page-wide-ppu, .idle-pause-ppu, .page-wide-backdrop")
+      );
+      if (hasBlockingOverlay || Date.now() - lastIdlePopupAt < 25000) {
+        resetIdlePopupTimer();
+        return;
+      }
+
+      lastIdlePopupAt = Date.now();
+      const { rootNode } = buildPopupElement(IDLE_PAUSE_TEMPLATE, () => {
+        lastIdlePopupAt = Date.now();
+        resetIdlePopupTimer();
+      });
+      layer.appendChild(rootNode);
+    }, 5000);
   }
 
   // Gag: Randomized fake ad popups & hostile cookie banner
@@ -1570,6 +1783,11 @@ document.addEventListener("DOMContentLoaded", () => {
     popupQueue = shuffleArray(POPUP_TEMPLATES);
     scheduleInitialPopups();
     scheduleNextPopup();
+    resetIdlePopupTimer();
+
+    ["mousemove", "keydown", "click"].forEach((evtName) => {
+      document.addEventListener(evtName, resetIdlePopupTimer, { passive: true });
+    });
 
     const acceptBtn = getEl("cookie-accept-btn");
     const rejectBtn = getEl("cookie-reject-btn");
@@ -1624,6 +1842,7 @@ document.addEventListener("DOMContentLoaded", () => {
     clearTimeout(appState.timers.popupSpawn);
     clearTimeout(appState.timers.popupInit1);
     clearTimeout(appState.timers.popupInit2);
+    clearTimeout(appState.timers.idlePopup);
     clearInterval(appState.timers.slotSpin);
     clearInterval(appState.timers.loader);
     cancelAnimationFrame(appState.timers.confettiRaf);
@@ -1666,9 +1885,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const popupLayer = getEl("popup-ad-layer");
     if (popupLayer) popupLayer.innerHTML = "";
+    lastIdlePopupAt = 0;
     popupQueue = shuffleArray(POPUP_TEMPLATES);
     scheduleInitialPopups();
     scheduleNextPopup();
+    resetIdlePopupTimer();
 
     const cookieBanner = getEl("cookie-banner");
     if (cookieBanner) cookieBanner.classList.remove("hidden");

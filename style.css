@@ -897,15 +897,15 @@ body::before {
 }
 
 .ad-close-btn {
-  width: 14px;
-  height: 14px;
-  min-width: 14px;
-  min-height: 14px;
-  background: #c0c0c0;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  background: #dcdcdc;
   color: #000;
   border: 2px outset #fff;
   font-family: "Tahoma", "MS Sans Serif", sans-serif;
-  font-size: 9px;
+  font-size: 15px;
   line-height: 1;
   font-weight: bold;
   padding: 0;
@@ -913,12 +913,32 @@ body::before {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  box-shadow: 1px 1px 0 #000;
 }
 
 .ad-close-btn.dodging {
   position: absolute;
+  bottom: auto;
+  right: auto;
   z-index: 15;
   box-shadow: 2px 2px 0 #000;
+}
+
+.fake-close-ppu {
+  padding-bottom: 26px;
+}
+
+.fake-close-ppu .ad-close-btn {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  opacity: 0.78;
+  z-index: 15;
+}
+
+.fake-close-ppu .ad-close-btn.dodging {
+  bottom: auto;
+  opacity: 1;
 }
 
 .ad-body {
@@ -938,6 +958,21 @@ body::before {
   color: var(--neon-pink);
   border: 3px outset #fff;
   font-weight: bold;
+}
+
+.ad-action-btn:disabled {
+  background: #9ca3af;
+  color: #4b5563;
+  border-color: #cbd5e1;
+  opacity: 0.72;
+}
+
+.fake-close-ppu .ad-action-btn {
+  background: #ff0033;
+  color: #ffffff;
+  border: 3px outset #ffff00;
+  font-size: 14px;
+  letter-spacing: 0.5px;
 }
 
 .ad-fake-progress {
@@ -1028,6 +1063,121 @@ body::before {
   font-size: 12px;
   line-height: 1.45;
   margin: 12px 0;
+}
+
+.terms-scroll-ppu .terms-scroll-box {
+  height: 48px;
+  max-height: 48px;
+  overflow-y: auto;
+  margin: 10px 0;
+  padding: 6px 8px;
+  font-size: 11px;
+}
+
+.cursor-battery-ppu {
+  background: #0000aa;
+  border-color: #ffffff;
+}
+
+.cursor-battery-ppu .ad-titlebar {
+  background: #ffffff;
+  color: #0000aa;
+}
+
+.cursor-battery-ppu .ad-body {
+  color: #ffffff;
+}
+
+.cursor-battery-ppu .battery-bar {
+  height: 16px;
+  background: #000044;
+  border: 2px inset #ffffff;
+  margin: 8px 0;
+  padding: 2px;
+}
+
+.cursor-battery-ppu .battery-fill {
+  height: 100%;
+  width: 8%;
+  background: #ff3333;
+}
+
+.cursor-battery-ppu .battery-flash {
+  font-size: 11px;
+  color: #ffff00;
+  min-height: 16px;
+  margin-bottom: 6px;
+  font-weight: bold;
+}
+
+.spin-wheel-wrap {
+  position: relative;
+  width: 230px;
+  height: 230px;
+  margin: 14px auto;
+}
+
+.spin-wheel-pointer {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 22px;
+  color: #ff0033;
+  text-shadow: 1px 1px 0 #000;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.spin-wheel-disc {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 5px solid #000;
+  box-shadow: 0 0 0 4px var(--neon-yellow), 6px 6px 0 #000;
+  background: conic-gradient(
+    #39ff14 0deg 90deg,
+    #00ffff 90deg 180deg,
+    #ffff00 180deg 270deg,
+    #ff00cc 270deg 360deg
+  );
+  position: relative;
+  transition: transform 2.2s cubic-bezier(0.12, 0.85, 0.18, 1);
+}
+
+.wheel-label {
+  position: absolute;
+  width: 88px;
+  font-size: 10px;
+  font-weight: bold;
+  color: #000;
+  text-align: center;
+  line-height: 1.15;
+  pointer-events: none;
+}
+
+.wheel-label-1 {
+  top: 42px;
+  right: 18px;
+  transform: rotate(45deg);
+}
+
+.wheel-label-2 {
+  bottom: 42px;
+  right: 18px;
+  transform: rotate(135deg);
+}
+
+.wheel-label-3 {
+  bottom: 42px;
+  left: 18px;
+  transform: rotate(225deg);
+}
+
+.wheel-label-4 {
+  top: 42px;
+  left: 18px;
+  transform: rotate(315deg);
 }
 
 .support-bot {
