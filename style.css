@@ -92,11 +92,30 @@ body::before {
   left: 0;
   top: 0;
   font-size: 30px;
+  line-height: 1;
   pointer-events: none;
   z-index: 9999;
-  transform: translate(-50%, -50%);
+  transform: translate(-38%, -34%);
   text-shadow: 2px 2px 0 var(--neon-cyan), -2px -2px 0 var(--neon-pink);
   user-select: none;
+}
+
+.btn-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2.5px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .confetti-canvas {

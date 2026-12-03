@@ -872,7 +872,7 @@ document.addEventListener("DOMContentLoaded", () => {
      10. EXTRAS & SAFE CHAOS GAGS (1 function per gag)
      ======================================================================== */
 
-  // Gag: Custom laggy emoji cursor trailing real pointer by ~200ms
+  // Gag: Custom laggy emoji cursor trailing real pointer by ~320ms
   function initLaggyCursor() {
     const cursorEl = getEl("laggy-cursor");
     if (!cursorEl) return;
@@ -883,7 +883,7 @@ document.addEventListener("DOMContentLoaded", () => {
       appState.cursorQueue.push({ x: event.clientX, y: event.clientY, t: performance.now() });
     });
 
-    // Route real pointer clicks through the delayed emoji's coordinates in chaos mode
+    // Route real pointer clicks through the delayed emoji's fingertip coordinates in chaos mode
     document.addEventListener(
       "click",
       (event) => {
@@ -918,7 +918,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function updateCursor() {
       if (!appState.calmMode && !appState.konamiPretty && appState.cursorQueue.length > 0) {
-        const targetTime = performance.now() - 200;
+        const targetTime = performance.now() - 320;
         while (appState.cursorQueue.length > 1 && appState.cursorQueue[1].t <= targetTime) {
           appState.cursorQueue.shift();
         }
@@ -951,6 +951,81 @@ document.addEventListener("DOMContentLoaded", () => {
       appState.timers.cursorRaf = requestAnimationFrame(updateCursor);
     }
     appState.timers.cursorRaf = requestAnimationFrame(updateCursor);
+  }
+
+  // Gag: Uniform 450 ms spinning-loader delay on every button & clickable control in chaos mode
+  function initButtonSpinnerDelay() {
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (appState.calmMode || appState.konamiPretty) return;
+
+        const targetEl = event.target instanceof Element ? event.target : null;
+        if (!targetEl) return;
+
+        // Exclude text inputs so typing directly into boxes stays instant
+        if (targetEl.closest("input, textarea, select")) return;
+
+        const control = targetEl.closest("button, [role='button'], .fake-context-menu li");
+        if (!control) return;
+
+        if (control.dataset.spinReady === "true") {
+          delete control.dataset.spinReady;
+          return;
+        }
+
+        // Stage 3 runaway button dodges immediately before its 5th dodge
+        if (control.id === "runaway-submit-btn" && appState.dodges < 5) {
+          return;
+        }
+
+        if (control.dataset.spinning === "true") {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          return;
+        }
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+        const rect = control.getBoundingClientRect();
+        const prevWidth = control.style.width;
+        const prevHeight = control.style.height;
+        const prevMinWidth = control.style.minWidth;
+        const prevMinHeight = control.style.minHeight;
+        const originalHTML = control.innerHTML;
+
+        control.style.width = `${rect.width}px`;
+        control.style.height = `${rect.height}px`;
+        control.style.minWidth = `${rect.width}px`;
+        control.style.minHeight = `${rect.height}px`;
+        control.dataset.spinning = "true";
+        control.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span>';
+
+        setTimeout(() => {
+          control.innerHTML = originalHTML;
+          control.style.width = prevWidth;
+          control.style.height = prevHeight;
+          control.style.minWidth = prevMinWidth;
+          control.style.minHeight = prevMinHeight;
+          delete control.dataset.spinning;
+
+          if (!appState.calmMode && !appState.konamiPretty) {
+            control.dataset.spinReady = "true";
+          }
+          control.dispatchEvent(
+            new MouseEvent("click", {
+              bubbles: true,
+              cancelable: true,
+              view: window,
+              clientX: event.clientX,
+              clientY: event.clientY
+            })
+          );
+        }, 450);
+      },
+      true
+    );
   }
 
   // Gag: Tab title cycles constantly with passive-aggressive phrases
@@ -1219,6 +1294,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initStage6();
 
   initLaggyCursor();
+  initButtonSpinnerDelay();
   initTabTitleChaos();
   initRandomGlitches();
   initFakeContextMenu();
