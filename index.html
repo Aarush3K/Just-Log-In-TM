@@ -92,13 +92,22 @@
         <div id="mouse-keyboard" class="mouse-keyboard hidden" aria-label="On-screen chaotic keyboard">
           <div class="kb-header font-pixel">
             <span>ANTI-KEYLOGGER CLICKBOARD (SORTED BY VIBES)</span>
-            <button id="kb-backspace-btn" type="button" class="kb-special-btn">⌫ Undo</button>
+            <div class="kb-header-actions">
+              <button id="kb-shift-btn" type="button" class="kb-special-btn" aria-pressed="false">⇧ Shift</button>
+              <button id="kb-backspace-btn" type="button" class="kb-special-btn">⌫ Undo</button>
+            </div>
           </div>
           <div id="mouse-kb-keys" class="mouse-kb-keys"></div>
         </div>
 
+        <!-- Static Username Rules Checklist -->
+        <div id="username-rules-box" class="rules-box font-times">
+          <div class="rules-title font-impact">USERNAME REQUIREMENTS:</div>
+          <ul id="username-rules-list" class="rules-list"></ul>
+        </div>
+
         <div class="stage-actions">
-          <button id="stage-1-next-btn" type="button" class="chaos-btn btn-lime font-impact">
+          <button id="stage-1-next-btn" type="button" class="chaos-btn btn-lime font-impact" disabled>
             LOCK IN USERNAME →
           </button>
         </div>
@@ -115,6 +124,7 @@
           <label for="password-readonly" class="font-papyrus">Crafted Password:</label>
           <input id="password-readonly" type="text" class="chaos-input font-pixel" readonly
             placeholder="Spin characters below...">
+          <button id="password-backspace-btn" type="button" class="mini-btn font-times">⌫ Back</button>
           <button id="password-clear-btn" type="button" class="mini-btn font-times">Wipe Tears (Clear)</button>
         </div>
 
@@ -126,25 +136,26 @@
             <div id="slot-next" class="slot-cell slot-dim font-pixel">!</div>
           </div>
           <div class="slot-controls">
+            <button id="nudge-prev-btn" type="button" class="mini-btn font-pixel" title="Nudge reel -1">◀ -1</button>
             <button id="spin-slot-btn" type="button" class="chaos-btn btn-yellow font-papyrus">
               🎰 SPIN REEL
             </button>
+            <button id="nudge-next-btn" type="button" class="mini-btn font-pixel" title="Nudge reel +1">+1 ▶</button>
             <button id="add-char-btn" type="button" class="chaos-btn btn-cyan font-comic">
               ➕ ADD CHARACTER
             </button>
           </div>
         </div>
 
-        <!-- Contradicting live rules -->
-        <div id="password-rules-box" class="rules-box font-times">
+        <!-- Progressive Password Game-style rules -->
+        <div id="pwd-rules-container" class="rules-box font-times">
           <div class="rules-title font-impact">LIVE SECURITY REQUIREMENTS:</div>
           <ul id="password-rules-list" class="rules-list"></ul>
-          <p id="rules-resolution" class="rules-resolution hidden"></p>
         </div>
 
         <div class="stage-actions">
-          <button id="stage-2-next-btn" type="button" class="chaos-btn btn-pink font-impact">
-            VERIFY CONTRADICTIONS →
+          <button id="stage-2-next-btn" type="button" class="chaos-btn btn-pink font-impact" disabled>
+            LOCK IN PASSWORD →
           </button>
         </div>
       </div>
