@@ -57,7 +57,10 @@ document.addEventListener("DOMContentLoaded", () => {
       konami: null,
       glitchRestore: null,
       confettiRaf: null,
-      cursorRaf: null
+      cursorRaf: null,
+      popupSpawn: null,
+      popupInit1: null,
+      popupInit2: null
     }
   };
 
@@ -979,6 +982,15 @@ document.addEventListener("DOMContentLoaded", () => {
           return;
         }
 
+        // Pop-up close buttons dodge immediately on click until their dodge quota is exhausted
+        if (control.classList.contains("ad-close-btn")) {
+          const dodges = Number(control.dataset.dodges || 0);
+          const maxDodges = Number(control.dataset.maxDodges || 0);
+          if (dodges < maxDodges) {
+            return;
+          }
+        }
+
         if (control.dataset.spinning === "true") {
           event.preventDefault();
           event.stopImmediatePropagation();
@@ -1166,22 +1178,398 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Gag: Fake ad popups & hostile cookie banner
-  function initFakeAdsAndCookies() {
-    document.querySelectorAll(".ad-close-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const adId = btn.getAttribute("data-ad");
-        const adEl = adId ? getEl(adId) : null;
-        if (adEl) adEl.classList.add("hidden");
-      });
+  const POPUP_TEMPLATES = [
+    {
+      id: "mnnit-proxy",
+      title: "MNNIT_PROXY_ATTENDANCE.EXE",
+      headline: "⚠️ 74.9% Attendance Detected!",
+      body: "Click here to beg your prof before debarment. Lab marks sold separately.",
+      btnText: "BEG FOR 0.1% ATTENDANCE",
+      quip: "Prof replied: 'See me after End-Sem.' Patience dropped by 1%.",
+      fontClass: "font-comic",
+      hasProgress: true,
+      patienceCost: 1
+    },
+    {
+      id: "mp-hall-ac",
+      title: "MP_HALL_AC_STATUS.DLL",
+      headline: "🥶 MP Hall AC: 14°C in December",
+      body: "Warning: Arctic wind chill detected inside MP Hall. Bring a hoodie and hot chai.",
+      btnText: "REQUEST HEATER",
+      quip: "Request denied. AC lowered to 12°C out of spite.",
+      fontClass: "font-times",
+      patienceCost: 1
+    },
+    {
+      id: "ganga-gate-momos",
+      title: "GANGA_GATE_MOMOS.BAT",
+      headline: "🥟 Hot Momos & Maggi Outside Ganga Gate!",
+      body: "Verify you are not a hosteller sneaking out after curfew to claim extra chutney.",
+      btnText: "VERIFY & ORDER",
+      quip: "Guard spotted your laggy cursor. Back to hostel!",
+      fontClass: "font-papyrus",
+      patienceCost: 1
+    },
+    {
+      id: "sac-wifi",
+      title: "SAC_WIFI_AUTHENTICATOR",
+      headline: "📶 MNNIT Wi-Fi Expired (47th Time Today)",
+      body: "Your captive portal session timed out mid-click. Please re-authenticate your soul.",
+      btnText: "RE-LOGIN TO WI-FI",
+      quip: "Connected! Speed: 0.004 Mbps.",
+      fontClass: "font-pixel",
+      hasProgress: true,
+      patienceCost: 1
+    },
+    {
+      id: "cafeteria-bill",
+      title: "CAFETERIA_BILL_SPLITTER",
+      headline: "💸 Senior Detected Nearby!",
+      body: "Automatically transferring Dew + Samosa snack bill to your UPI ID...",
+      btnText: "CANCEL TRANSFER",
+      quip: "Cancel button actually tipped ₹50 extra. Respect your seniors!",
+      fontClass: "font-comic",
+      patienceCost: 1
+    },
+    {
+      id: "avishkar-vip",
+      title: "AVISHKAR_2026_VIP_PASS.EXE",
+      headline: "🎟️ Skip All 6 Login Stages Instantly!",
+      body: "Offer valid only at Avishkar 2026, MNNIT. (Terms: doesn't actually work).",
+      btnText: "ACTIVATE VIP PASS",
+      quip: "VIP Pass redeemed for 0 stages skipped. Good luck!",
+      fontClass: "font-impact",
+      patienceCost: 1
+    },
+    {
+      id: "uxpected-judges",
+      title: "UXPECTED_DISASTER_JUDGES.SYS",
+      headline: "👀 Judges Are Watching Your Cursor Lag",
+      body: "Evaluators are currently judging your 320ms 🫵 aim. Act natural.",
+      btnText: "ACT NATURAL",
+      quip: "You panicked and missed the button anyway.",
+      fontClass: "font-pixel",
+      patienceCost: 1
+    },
+    {
+      id: "dark-patterns-pro",
+      title: "DARK_PATTERNS_MONTHLY",
+      headline: "🔥 Subscribe to UXpected Disaster Pro™",
+      body: "Unlock 200% more misaligned buttons, hostile checkboxes, and fake loading bars!",
+      btnText: "SUBSCRIBE (₹0/SEC)",
+      quip: "Subscribed! Your next click will feel slightly worse.",
+      fontClass: "font-comic",
+      patienceCost: 1
+    },
+    {
+      id: "extra-patience",
+      title: "FREE_PATIENCE_64GB.EXE",
+      headline: "⚡ Download 64GB Extra Patience!",
+      body: "Your frustration meter looks thirsty. Click to hydrate your willpower.",
+      btnText: "DOWNLOAD PATIENCE",
+      quip: "Nice try. We downloaded 0KB of patience and 1% regret.",
+      fontClass: "font-impact",
+      hasProgress: true,
+      patienceCost: 1
+    },
+    {
+      id: "css-singles",
+      title: "CSS_SINGLES.DLL",
+      headline: "💘 Single <div>s in Your Area",
+      body: "Unstyled elements want to overlap with YOU tonight!",
+      btnText: "MEET <DIV>S",
+      quip: "Every z-index in a 5-mile radius just increased by 9000.",
+      fontClass: "font-papyrus",
+      patienceCost: 1
+    },
+    {
+      id: "cursor-oil",
+      title: "ANTI_LAG_CURSOR_OIL.COM",
+      headline: "🛢️ Buy Anti-Lag Cursor Oil (₹9,999)",
+      body: "Lubricate your 🫵 emoji to reduce input delay from 320ms to 319ms!",
+      btnText: "BUY NOW",
+      quip: "Payment failed: insufficient patience.",
+      fontClass: "font-times",
+      patienceCost: 1
+    },
+    {
+      id: "emotional-cookies",
+      title: "COOKIES_V2_EMOTIONAL.JS",
+      headline: "🍪 Cookie Consent v2.0",
+      body: "Accept all 4 billion emotional cookies, third-party regrets, and campus rumors.",
+      btnText: "ACCEPT 4B COOKIES",
+      quip: "4,000,000,000 cookies stored in your feelings.",
+      fontClass: "font-comic",
+      patienceCost: 1
+    },
+    {
+      id: "rate-suffering",
+      title: "RATE_YOUR_SUFFERING.HTA",
+      headline: "⭐ How Much Are You Enjoying Just Log In™?",
+      body: "Mandatory UXpected Disaster survey! Please rate your experience from 1 to 1 stars:",
+      btnText: "SUBMIT RATING",
+      quip: "Thank you for rating us 1 ★! Your feedback has been shredded.",
+      fontClass: "font-comic",
+      isPageWide: true,
+      isRatingModal: true,
+      patienceCost: 1
+    },
+    {
+      id: "mandatory-terms",
+      title: "MANDATORY_TERMS_V99.PDF",
+      headline: "📜 Mandatory Terms & Conditions You Didn't Read",
+      body: "Scroll through 0.001% of our legal agreement before continuing:",
+      btnText: "I SURRENDER MY SOUL",
+      quip: "Soul notarized! Now close this tiny × button to continue.",
+      fontClass: "font-times",
+      isPageWide: true,
+      isTermsModal: true,
+      patienceCost: 1
+    },
+    {
+      id: "millionth-fail",
+      title: "1000000TH_FAILED_LOGIN.EXE",
+      headline: "🎉 CONGRATULATIONS! 1,000,000th Failed Login!",
+      body: "You are our luckiest frustrated user at Avishkar 2026! Claim your invisible trophy.",
+      btnText: "CLAIM INVISIBLE TROPHY",
+      quip: "Trophy claimed! (Check your imagination, it's right there.)",
+      fontClass: "font-impact",
+      isPageWide: true,
+      hasProgress: true,
+      patienceCost: 1
+    }
+  ];
+
+  let popupQueue = [];
+
+  function shuffleArray(list) {
+    const copy = list.slice();
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = tmp;
+    }
+    return copy;
+  }
+
+  function nextPopupTemplate(allowPageWide) {
+    if (popupQueue.length === 0) {
+      popupQueue = shuffleArray(POPUP_TEMPLATES);
+    }
+    if (!allowPageWide) {
+      const idx = popupQueue.findIndex((item) => !item.isPageWide);
+      if (idx !== -1) {
+        return popupQueue.splice(idx, 1)[0];
+      }
+      const standardOnly = POPUP_TEMPLATES.filter((item) => !item.isPageWide);
+      return standardOnly[Math.floor(Math.random() * standardOnly.length)];
+    }
+    return popupQueue.shift();
+  }
+
+  function buildPopupElement(template) {
+    const adEl = document.createElement("aside");
+    adEl.className = `fake-ad${template.isPageWide ? " page-wide-ppu" : ""}`;
+    adEl.setAttribute("aria-label", "Fake Advertisement");
+
+    const titlebar = document.createElement("div");
+    titlebar.className = `ad-titlebar font-pixel${Math.random() < 0.35 ? " close-left" : ""}`;
+
+    const titleSpan = document.createElement("span");
+    titleSpan.className = "ad-titlebar-text";
+    titleSpan.textContent = template.title;
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "ad-close-btn";
+    closeBtn.setAttribute("aria-label", "Close ad");
+    closeBtn.textContent = "×";
+
+    const maxDodges = Math.floor(Math.random() * 4);
+    let dodgeCount = 0;
+    closeBtn.dataset.dodges = "0";
+    closeBtn.dataset.maxDodges = String(maxDodges);
+
+    titlebar.appendChild(titleSpan);
+    titlebar.appendChild(closeBtn);
+
+    const bodyEl = document.createElement("div");
+    bodyEl.className = `ad-body ${template.fontClass}`;
+
+    const strongEl = document.createElement("strong");
+    strongEl.textContent = template.headline;
+
+    const pEl = document.createElement("p");
+    pEl.textContent = template.body;
+
+    bodyEl.appendChild(strongEl);
+    bodyEl.appendChild(pEl);
+
+    if (template.isRatingModal) {
+      const starsRow = document.createElement("div");
+      starsRow.className = "rating-stars-row";
+      for (let s = 1; s <= 5; s += 1) {
+        const starBtn = document.createElement("button");
+        starBtn.type = "button";
+        starBtn.className = "rating-star-btn";
+        starBtn.textContent = `${s} ★`;
+        starBtn.addEventListener("click", () => {
+          starsRow.querySelectorAll(".rating-star-btn").forEach((btn) => {
+            btn.textContent = "1 ★";
+          });
+          dropPatience(1);
+          showMessage("All 5 stars converted to 1 ★! Thank you for your honesty.", true);
+        });
+        starsRow.appendChild(starBtn);
+      }
+      bodyEl.appendChild(starsRow);
+    }
+
+    if (template.isTermsModal) {
+      const termsBox = document.createElement("div");
+      termsBox.className = "terms-scroll-box";
+      termsBox.textContent =
+        "Section 1.1: By breathing near this login screen, you agree that your 🫵 cursor lags by 320ms and every button takes 480ms to think about its life choices. " +
+        "Section 2.4: MNNIT MP Hall AC temperatures are legally classified as 'character building'. " +
+        "Section 3.9: Clicking 'Close' does not guarantee closure; it may dodge 0 to 3 times depending on planetary alignment at Avishkar 2026.";
+      bodyEl.appendChild(termsBox);
+    }
+
+    const actionBtn = document.createElement("button");
+    actionBtn.type = "button";
+    actionBtn.className = "ad-action-btn";
+    actionBtn.textContent = template.btnText;
+
+    let progressFill = null;
+    if (template.hasProgress) {
+      const progWrap = document.createElement("div");
+      progWrap.className = "ad-fake-progress";
+      progressFill = document.createElement("div");
+      progressFill.className = "ad-fake-progress-fill";
+      progWrap.appendChild(progressFill);
+      bodyEl.appendChild(progWrap);
+    }
+
+    actionBtn.addEventListener("click", () => {
+      if (progressFill) {
+        progressFill.style.width = "99%";
+      }
+      if (template.patienceCost) {
+        dropPatience(template.patienceCost);
+      }
+      showMessage(template.quip, true);
     });
 
-    document.querySelectorAll(".ad-action-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const quip = btn.getAttribute("data-quip") || "Ad successfully wasted 1 second of your life.";
-        showMessage(quip, true);
-      });
+    bodyEl.appendChild(actionBtn);
+    adEl.appendChild(titlebar);
+    adEl.appendChild(bodyEl);
+
+    let rootNode = adEl;
+    if (template.isPageWide) {
+      const backdrop = document.createElement("div");
+      backdrop.className = "page-wide-backdrop";
+      backdrop.appendChild(adEl);
+      rootNode = backdrop;
+    }
+
+    // Click-only dodging on the microscopic close button (NO hover dodging)
+    closeBtn.addEventListener("click", () => {
+      if (dodgeCount < maxDodges) {
+        dodgeCount += 1;
+        closeBtn.dataset.dodges = String(dodgeCount);
+        closeBtn.classList.add("dodging");
+
+        const maxLeft = Math.max(8, adEl.clientWidth - closeBtn.offsetWidth - 8);
+        const maxTop = Math.max(6, adEl.clientHeight - closeBtn.offsetHeight - 6);
+        const nextLeft = Math.round(8 + Math.random() * (maxLeft - 8));
+        const nextTop = Math.round(6 + Math.random() * (maxTop - 6));
+
+        closeBtn.style.left = `${nextLeft}px`;
+        closeBtn.style.top = `${nextTop}px`;
+        return;
+      }
+
+      rootNode.remove();
     });
+
+    return { rootNode, adEl };
+  }
+
+  function spawnPopupAd(forceStandard) {
+    if (appState.calmMode || appState.konamiPretty) return;
+
+    const layer = getEl("popup-ad-layer");
+    if (!layer) return;
+
+    const activeCount = layer.querySelectorAll(".fake-ad").length;
+    if (activeCount >= 4) return;
+
+    const hasPageWide = Boolean(layer.querySelector(".page-wide-backdrop"));
+    const allowPageWide = !forceStandard && !hasPageWide && Math.random() < 0.25;
+    const template = nextPopupTemplate(allowPageWide);
+    const { rootNode, adEl } = buildPopupElement(template);
+
+    layer.appendChild(rootNode);
+
+    if (!template.isPageWide) {
+      const adWidth = Math.round(260 + Math.random() * 80);
+      adEl.style.width = `${adWidth}px`;
+
+      const adW = adEl.offsetWidth || adWidth;
+      const adH = adEl.offsetHeight || 180;
+      const maxX = Math.max(10, window.innerWidth - adW - 10);
+      const maxY = Math.max(44, window.innerHeight - adH - 10);
+
+      let targetX = 10 + Math.random() * Math.max(1, maxX - 10);
+      let targetY = 44 + Math.random() * Math.max(1, maxY - 44);
+
+      const loginCard = document.querySelector(".login-card");
+      if (loginCard && Math.random() < 0.5) {
+        const cardRect = loginCard.getBoundingClientRect();
+        targetX = cardRect.left + Math.random() * Math.max(20, cardRect.width - adW * 0.6) - 20;
+        targetY = cardRect.top + Math.random() * Math.max(20, cardRect.height - adH * 0.6) - 10;
+      }
+
+      const clampedX = Math.max(10, Math.min(maxX, Math.round(targetX)));
+      const clampedY = Math.max(44, Math.min(maxY, Math.round(targetY)));
+      const tilt = (Math.random() * 6 - 3).toFixed(1);
+
+      adEl.style.left = `${clampedX}px`;
+      adEl.style.top = `${clampedY}px`;
+      adEl.style.transform = `rotate(${tilt}deg)`;
+    }
+  }
+
+  function scheduleNextPopup() {
+    clearTimeout(appState.timers.popupSpawn);
+    const delayMs = 20000 + Math.random() * 8000;
+    appState.timers.popupSpawn = setTimeout(() => {
+      if (!appState.calmMode && !appState.konamiPretty) {
+        spawnPopupAd(false);
+      }
+      scheduleNextPopup();
+    }, delayMs);
+  }
+
+  function scheduleInitialPopups() {
+    clearTimeout(appState.timers.popupInit1);
+    clearTimeout(appState.timers.popupInit2);
+    appState.timers.popupInit1 = setTimeout(() => {
+      spawnPopupAd(true);
+    }, 900);
+    if (Math.random() < 0.7) {
+      appState.timers.popupInit2 = setTimeout(() => {
+        spawnPopupAd(true);
+      }, 2400);
+    }
+  }
+
+  // Gag: Randomized fake ad popups & hostile cookie banner
+  function initFakeAdsAndCookies() {
+    popupQueue = shuffleArray(POPUP_TEMPLATES);
+    scheduleInitialPopups();
+    scheduleNextPopup();
 
     const acceptBtn = getEl("cookie-accept-btn");
     const rejectBtn = getEl("cookie-reject-btn");
@@ -1233,6 +1621,9 @@ document.addEventListener("DOMContentLoaded", () => {
     clearTimeout(appState.timers.ruleResolve);
     clearTimeout(appState.timers.konami);
     clearTimeout(appState.timers.glitchRestore);
+    clearTimeout(appState.timers.popupSpawn);
+    clearTimeout(appState.timers.popupInit1);
+    clearTimeout(appState.timers.popupInit2);
     clearInterval(appState.timers.slotSpin);
     clearInterval(appState.timers.loader);
     cancelAnimationFrame(appState.timers.confettiRaf);
@@ -1273,11 +1664,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (kbBox) kbBox.classList.add("hidden");
     buildMouseKeyboard();
 
-    const ad1 = getEl("ad-ram");
-    const ad2 = getEl("ad-singles");
+    const popupLayer = getEl("popup-ad-layer");
+    if (popupLayer) popupLayer.innerHTML = "";
+    popupQueue = shuffleArray(POPUP_TEMPLATES);
+    scheduleInitialPopups();
+    scheduleNextPopup();
+
     const cookieBanner = getEl("cookie-banner");
-    if (ad1) ad1.classList.remove("hidden");
-    if (ad2) ad2.classList.remove("hidden");
     if (cookieBanner) cookieBanner.classList.remove("hidden");
 
     goToStage(1);

@@ -857,45 +857,68 @@ body::before {
    Fake Ads & Unhelpful Support Widget
    ========================================================================== */
 
+.popup-ad-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 450;
+}
+
 .fake-ad {
-  width: 225px;
+  position: fixed;
+  width: 290px;
+  max-width: calc(100vw - 20px);
   background: #c0c0c0;
   border: 4px outset #ffffff;
   box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.85);
-  z-index: 50;
-}
-
-.fake-ad-1 {
-  position: fixed;
-  left: 16px;
-  top: 76px;
-  transform: rotate(-2.5deg);
-}
-
-.fake-ad-2 {
-  position: fixed;
-  right: 16px;
-  top: 120px;
-  transform: rotate(2.8deg);
+  z-index: 460;
+  pointer-events: auto;
 }
 
 .ad-titlebar {
   background: #000080;
   color: #fff;
-  padding: 4px 7px;
+  padding: 4px 6px;
   font-size: 11px;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 6px;
+}
+
+.ad-titlebar.close-left {
+  flex-direction: row-reverse;
+}
+
+.ad-titlebar-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ad-close-btn {
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  min-height: 14px;
   background: #c0c0c0;
   color: #000;
   border: 2px outset #fff;
+  font-family: "Tahoma", "MS Sans Serif", sans-serif;
+  font-size: 9px;
+  line-height: 1;
   font-weight: bold;
-  cursor: pointer;
-  padding: 0 5px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ad-close-btn.dodging {
+  position: absolute;
+  z-index: 15;
+  box-shadow: 2px 2px 0 #000;
 }
 
 .ad-body {
@@ -914,7 +937,97 @@ body::before {
   background: var(--neon-lime);
   color: var(--neon-pink);
   border: 3px outset #fff;
-  cursor: pointer;
+  font-weight: bold;
+}
+
+.ad-fake-progress {
+  margin-top: 8px;
+  height: 14px;
+  background: #fff;
+  border: 2px inset #808080;
+  overflow: hidden;
+}
+
+.ad-fake-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: repeating-linear-gradient(
+    90deg,
+    #000080 0px,
+    #000080 10px,
+    #00ffff 10px,
+    #00ffff 20px
+  );
+  transition: width 0.25s linear;
+}
+
+.page-wide-backdrop {
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    45deg,
+    rgba(107, 0, 182, 0.58),
+    rgba(107, 0, 182, 0.58) 18px,
+    rgba(0, 0, 0, 0.72) 18px,
+    rgba(0, 0, 0, 0.72) 36px
+  );
+  z-index: 750;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  pointer-events: auto;
+}
+
+.fake-ad.page-wide-ppu {
+  position: relative;
+  width: min(88vw, 900px);
+  max-width: 90vw;
+  max-height: 85vh;
+  overflow-y: auto;
+  border: 6px ridge var(--neon-yellow);
+  box-shadow: 0 0 0 6px var(--neon-pink), 14px 14px 0 #000;
+  z-index: 760;
+  transform: none;
+}
+
+.page-wide-ppu .ad-titlebar {
+  padding: 8px 12px;
+  font-size: 14px;
+  background: linear-gradient(90deg, #000080, #800080);
+}
+
+.page-wide-ppu .ad-body {
+  padding: 20px;
+  font-size: 16px;
+}
+
+.rating-stars-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin: 16px 0;
+}
+
+.rating-star-btn {
+  padding: 10px 14px;
+  font-size: 18px;
+  background: var(--neon-yellow);
+  color: #000;
+  border: 3px outset #fff;
+  font-weight: bold;
+}
+
+.terms-scroll-box {
+  max-height: 190px;
+  overflow-y: auto;
+  background: #fff;
+  border: 2px inset #808080;
+  padding: 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 12px 0;
 }
 
 .support-bot {
@@ -1136,9 +1249,11 @@ body.konami-pretty::before {
 }
 
 body.calm-mode .laggy-cursor,
+body.calm-mode .popup-ad-layer,
 body.calm-mode .fake-ad,
 body.calm-mode .marquee-bar,
 body.konami-pretty .laggy-cursor,
+body.konami-pretty .popup-ad-layer,
 body.konami-pretty .fake-ad,
 body.konami-pretty .marquee-bar {
   display: none !important;
@@ -1238,14 +1353,6 @@ body.konami-pretty .cookie-reject-btn {
    ========================================================================== */
 
 @media (max-width: 1080px) {
-  .fake-ad-1,
-  .fake-ad-2 {
-    position: static;
-    margin-top: 16px;
-    width: 100%;
-    max-width: 320px;
-  }
-
   .support-bot {
     bottom: 112px;
   }
