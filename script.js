@@ -16,6 +16,7 @@ document.addEventListener("DOMContentLoaded", () => {
     calmMode: false,
     konamiPretty: false,
     konamiIndex: 0,
+    ratingPopupShown: false,
 
     // Stage 1: Username
     username: "",
@@ -61,7 +62,8 @@ document.addEventListener("DOMContentLoaded", () => {
       popupSpawn: null,
       popupInit1: null,
       popupInit2: null,
-      idlePopup: null
+      idlePopup: null,
+      ratingPopup: null
     }
   };
 
@@ -985,6 +987,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // Pop-up close buttons dodge immediately on click until their dodge quota is exhausted
         if (control.classList.contains("ad-close-btn")) {
+          if (control.classList.contains("disabled-close")) {
+            return;
+          }
           const dodges = Number(control.dataset.dodges || 0);
           const maxDodges = Number(control.dataset.maxDodges || 0);
           if (dodges < maxDodges) {
@@ -1304,18 +1309,6 @@ document.addEventListener("DOMContentLoaded", () => {
       patienceCost: 1
     },
     {
-      id: "rate-suffering",
-      title: "RATE_YOUR_SUFFERING.HTA",
-      headline: "⭐ How Much Are You Enjoying Just Log In™?",
-      body: "Mandatory UXpected Disaster survey! Please rate your experience from 1 to 1 stars:",
-      btnText: "SUBMIT RATING",
-      quip: "Thank you for rating us 1 ★! Your feedback has been shredded.",
-      fontClass: "font-comic",
-      isPageWide: true,
-      isRatingModal: true,
-      patienceCost: 1
-    },
-    {
       id: "mandatory-terms",
       title: "MANDATORY_TERMS_V99.PDF",
       headline: "📜 Mandatory Terms & Conditions You Didn't Read",
@@ -1406,6 +1399,36 @@ document.addEventListener("DOMContentLoaded", () => {
     patienceCost: 0
   };
 
+  const RATING_MODAL_TEMPLATE = {
+    id: "rating-extortion",
+    title: "MANDATORY_FEEDBACK_SURVEY.HTA",
+    headline: "⭐ Rate Your Experience with Just Log In™",
+    body: "Your opinion is very important to us (provided it is 5 stars).",
+    btnText: "Submit Rating",
+    quip: "5 stars recorded!",
+    fontClass: "font-comic",
+    isPageWide: true,
+    extraClass: "rating-ppu",
+    isRatingModal: true,
+    isMandatoryClose: true,
+    patienceCost: 0
+  };
+
+  const RATING_NUDGES = [
+    "You sure about this? Look how hard the CSS worked.",
+    "Bold choice. Wanna try again before we notify the Dean?",
+    "Error 406: Rating too low. Please recalibrate your standards.",
+    "We noticed you missed the 5th star. Let's fix that together.",
+    "Are you really going to give a hackathon project less than 5 stars?"
+  ];
+
+  const RATING_THANKYOUS = [
+    "Took you long enough. 5 stars recorded!",
+    "That wasn't so hard now, was it?",
+    "Finally, someone with refined taste.",
+    "We knew you'd come around eventually. Thank you for your completely uncoerced 5-star review!"
+  ];
+
   let popupQueue = [];
 
   function shuffleArray(list) {
@@ -1456,8 +1479,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const closeBtn = document.createElement("button");
     closeBtn.type = "button";
-    closeBtn.className = "ad-close-btn";
-    closeBtn.setAttribute("aria-label", "Close ad");
+    closeBtn.className = `ad-close-btn${template.isMandatoryClose ? " disabled-close" : ""}`;
+    closeBtn.setAttribute("aria-label", template.isMandatoryClose ? "Feedback is mandatory" : "Close ad");
+    if (template.isMandatoryClose) {
+      closeBtn.title = "Feedback is mandatory";
+    }
     closeBtn.textContent = "×";
 
     const maxDodges = Math.floor(Math.random() * 4);
@@ -1482,24 +1508,49 @@ document.addEventListener("DOMContentLoaded", () => {
     bodyEl.appendChild(strongEl);
     bodyEl.appendChild(pEl);
 
+    let selectedStars = 0;
+    let ratingStatusEl = null;
+    let ratingNudgeEl = null;
+    let ratingArenaEl = null;
+    let ratingThankYouEl = null;
+    let lastNudgeIdx = -1;
+
     if (template.isRatingModal) {
       const starsRow = document.createElement("div");
       starsRow.className = "rating-stars-row";
+
+      ratingStatusEl = document.createElement("div");
+      ratingStatusEl.className = "rating-status";
+      ratingStatusEl.textContent = "Selected: 0/5 ★ — Choose wisely.";
+
+      ratingNudgeEl = document.createElement("div");
+      ratingNudgeEl.className = "rating-nudge";
+      ratingNudgeEl.textContent = "Pro tip: Only 5 stars unlocks the exit.";
+
+      const starButtons = [];
       for (let s = 1; s <= 5; s += 1) {
         const starBtn = document.createElement("button");
         starBtn.type = "button";
         starBtn.className = "rating-star-btn";
         starBtn.textContent = `${s} ★`;
         starBtn.addEventListener("click", () => {
-          starsRow.querySelectorAll(".rating-star-btn").forEach((btn) => {
-            btn.textContent = "1 ★";
+          selectedStars = s;
+          starButtons.forEach((btn, idx) => {
+            btn.classList.toggle("selected", idx < s);
           });
-          dropPatience(1);
-          showMessage("All 5 stars converted to 1 ★! Thank you for your honesty.", true);
+          if (s < 5) {
+            ratingStatusEl.textContent = `Selected: ${s}/5 ★ — Really? After everything we built for you?`;
+          } else {
+            ratingStatusEl.textContent = "Selected: 5/5 ★ — Now that's what we call objectivity.";
+          }
         });
+        starButtons.push(starBtn);
         starsRow.appendChild(starBtn);
       }
+
       bodyEl.appendChild(starsRow);
+      bodyEl.appendChild(ratingStatusEl);
+      bodyEl.appendChild(ratingNudgeEl);
     }
 
     let termsBox = null;
@@ -1563,7 +1614,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const actionBtn = document.createElement("button");
     actionBtn.type = "button";
-    actionBtn.className = "ad-action-btn";
+    actionBtn.className = `ad-action-btn${template.isRatingModal ? " rating-submit-btn" : ""}`;
     actionBtn.textContent = template.btnText;
 
     if (template.isStrictTerms && termsBox) {
@@ -1594,6 +1645,43 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     actionBtn.addEventListener("click", () => {
+      if (template.isRatingModal) {
+        if (selectedStars < 5) {
+          let nextIdx = Math.floor(Math.random() * RATING_NUDGES.length);
+          if (nextIdx === lastNudgeIdx && RATING_NUDGES.length > 1) {
+            nextIdx = (nextIdx + 1) % RATING_NUDGES.length;
+          }
+          lastNudgeIdx = nextIdx;
+          if (ratingNudgeEl) {
+            ratingNudgeEl.textContent = RATING_NUDGES[nextIdx];
+          }
+          if (ratingArenaEl) {
+            const maxL = Math.max(6, ratingArenaEl.clientWidth - actionBtn.offsetWidth - 6);
+            const maxT = Math.max(6, ratingArenaEl.clientHeight - actionBtn.offsetHeight - 6);
+            actionBtn.style.transform = "none";
+            actionBtn.style.left = `${Math.round(6 + Math.random() * (maxL - 6))}px`;
+            actionBtn.style.top = `${Math.round(6 + Math.random() * (maxT - 6))}px`;
+          }
+          return;
+        }
+
+        // 5-star submission: disable everything, show frozen thank-you for 2.5-3.5s, then dismiss
+        adEl.querySelectorAll("button").forEach((btn) => {
+          btn.disabled = true;
+        });
+        const msg = RATING_THANKYOUS[Math.floor(Math.random() * RATING_THANKYOUS.length)];
+        if (ratingThankYouEl) {
+          ratingThankYouEl.textContent = msg;
+          ratingThankYouEl.classList.remove("hidden");
+        }
+        const freezeMs = 2500 + Math.random() * 1000;
+        setTimeout(() => {
+          rootNode.remove();
+          if (onCloseCallback) onCloseCallback();
+        }, freezeMs);
+        return;
+      }
+
       if (template.isStrictTerms || template.isIdleContinue) {
         if (actionBtn.disabled) return;
         rootNode.remove();
@@ -1646,7 +1734,18 @@ document.addEventListener("DOMContentLoaded", () => {
       showMessage(template.quip, true);
     });
 
-    bodyEl.appendChild(actionBtn);
+    if (template.isRatingModal) {
+      ratingArenaEl = document.createElement("div");
+      ratingArenaEl.className = "rating-submit-arena";
+      ratingArenaEl.appendChild(actionBtn);
+      bodyEl.appendChild(ratingArenaEl);
+
+      ratingThankYouEl = document.createElement("div");
+      ratingThankYouEl.className = "rating-thankyou-banner hidden";
+      bodyEl.appendChild(ratingThankYouEl);
+    } else {
+      bodyEl.appendChild(actionBtn);
+    }
     adEl.appendChild(titlebar);
     adEl.appendChild(bodyEl);
     if (isFakeClose) {
@@ -1655,6 +1754,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Click-only dodging on the close button (NO hover dodging)
     closeBtn.addEventListener("click", () => {
+      if (template.isMandatoryClose) {
+        showMessage("Feedback is mandatory. Please submit 5 stars.", true);
+        return;
+      }
       if (dodgeCount < maxDodges) {
         dodgeCount += 1;
         closeBtn.dataset.dodges = String(dodgeCount);
@@ -1778,11 +1881,32 @@ document.addEventListener("DOMContentLoaded", () => {
     }, 5000);
   }
 
+  function scheduleRatingPopup(customDelayMs) {
+    clearTimeout(appState.timers.ratingPopup);
+    if (appState.ratingPopupShown) return;
+    const delayMs = typeof customDelayMs === "number" ? customDelayMs : 15000 + Math.random() * 20000;
+    appState.timers.ratingPopup = setTimeout(() => {
+      if (appState.ratingPopupShown) return;
+      const layer = getEl("popup-ad-layer");
+      const hasBlockingOverlay = Boolean(
+        layer && layer.querySelector(".page-wide-ppu, .idle-pause-ppu, .page-wide-backdrop")
+      );
+      if (appState.calmMode || appState.konamiPretty || !layer || hasBlockingOverlay) {
+        scheduleRatingPopup(4000);
+        return;
+      }
+      appState.ratingPopupShown = true;
+      const { rootNode } = buildPopupElement(RATING_MODAL_TEMPLATE);
+      layer.appendChild(rootNode);
+    }, delayMs);
+  }
+
   // Gag: Randomized fake ad popups & hostile cookie banner
   function initFakeAdsAndCookies() {
     popupQueue = shuffleArray(POPUP_TEMPLATES);
     scheduleInitialPopups();
     scheduleNextPopup();
+    scheduleRatingPopup();
     resetIdlePopupTimer();
 
     ["mousemove", "keydown", "click"].forEach((evtName) => {
@@ -1843,6 +1967,7 @@ document.addEventListener("DOMContentLoaded", () => {
     clearTimeout(appState.timers.popupInit1);
     clearTimeout(appState.timers.popupInit2);
     clearTimeout(appState.timers.idlePopup);
+    clearTimeout(appState.timers.ratingPopup);
     clearInterval(appState.timers.slotSpin);
     clearInterval(appState.timers.loader);
     cancelAnimationFrame(appState.timers.confettiRaf);
@@ -1886,9 +2011,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const popupLayer = getEl("popup-ad-layer");
     if (popupLayer) popupLayer.innerHTML = "";
     lastIdlePopupAt = 0;
+    appState.ratingPopupShown = false;
     popupQueue = shuffleArray(POPUP_TEMPLATES);
     scheduleInitialPopups();
     scheduleNextPopup();
+    scheduleRatingPopup();
     resetIdlePopupTimer();
 
     const cookieBanner = getEl("cookie-banner");
