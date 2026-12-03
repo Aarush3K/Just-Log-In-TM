@@ -187,6 +187,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (stageNum === 4) onEnterStage4();
     if (stageNum === 5) onEnterStage5();
     if (stageNum === 6) onEnterStage6();
+
+    ensureStageSidePopups();
   }
 
   /* ========================================================================
@@ -261,10 +263,21 @@ document.addEventListener("DOMContentLoaded", () => {
     renderUsernameRules();
   }
 
+  function updateMouseKeyboardLabels() {
+    const container = getEl("mouse-kb-keys");
+    if (!container) return;
+    container.querySelectorAll(".kb-key").forEach((btn) => {
+      const base = btn.dataset.baseChar || btn.textContent;
+      if (/^[a-z]$/i.test(base)) {
+        btn.textContent = appState.kbShift ? base.toUpperCase() : base.toLowerCase();
+      }
+    });
+  }
+
   function buildMouseKeyboard() {
     const container = getEl("mouse-kb-keys");
     if (!container) return;
-    const chars = "QWERTYUIOPASDFGHJKLZXCVBNM1234567890!@#$%^&*_-".split("");
+    const chars = "qwertyuiopasdfghjklzxcvbnm1234567890!@#$%^&*_-".split("");
     // Deterministic chaotic shuffle so it looks terrible every reset
     const shuffled = chars.slice().sort(() => Math.random() - 0.5);
     container.innerHTML = "";
@@ -272,10 +285,11 @@ document.addEventListener("DOMContentLoaded", () => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "kb-key";
-      btn.textContent = ch;
+      btn.dataset.baseChar = ch;
+      const isAlpha = /^[a-z]$/i.test(ch);
+      btn.textContent = isAlpha && appState.kbShift ? ch.toUpperCase() : ch;
       btn.addEventListener("click", () => {
-        const isAlpha = /^[A-Z]$/.test(ch);
-        const charToAdd = isAlpha && !appState.kbShift ? ch.toLowerCase() : ch;
+        const charToAdd = isAlpha ? (appState.kbShift ? ch.toUpperCase() : ch.toLowerCase()) : ch;
         appState.username += charToAdd;
         syncUsernameDisplay();
       });
@@ -326,6 +340,7 @@ document.addEventListener("DOMContentLoaded", () => {
         appState.kbShift = !appState.kbShift;
         shiftBtn.classList.toggle("active", appState.kbShift);
         shiftBtn.setAttribute("aria-pressed", String(appState.kbShift));
+        updateMouseKeyboardLabels();
       });
     }
 
@@ -1892,7 +1907,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let lastIdlePopupAt = 0;
 
-  function spawnPopupAd(forceStandard, bypassBlockingOverlay) {
+  function spawnPopupAd(forceStandard, bypassBlockingOverlay, preferredSide) {
     if (appState.calmMode || appState.konamiPretty) return;
 
     const layer = getEl("popup-ad-layer");
@@ -1915,7 +1930,7 @@ document.addEventListener("DOMContentLoaded", () => {
     layer.appendChild(rootNode);
 
     if (!template.isPageWide) {
-      const adWidth = Math.round(260 + Math.random() * 80);
+      const adWidth = preferredSide ? Math.round(255 + Math.random() * 45) : Math.round(260 + Math.random() * 80);
       adEl.style.width = `${adWidth}px`;
 
       const adW = adEl.offsetWidth || adWidth;
@@ -1927,7 +1942,17 @@ document.addEventListener("DOMContentLoaded", () => {
       let targetY = 44 + Math.random() * Math.max(1, maxY - 44);
 
       const loginCard = document.querySelector(".login-card");
-      if (loginCard && Math.random() < 0.5) {
+      if (preferredSide === "left") {
+        const cardLeft = loginCard ? loginCard.getBoundingClientRect().left : window.innerWidth * 0.28;
+        const sideMaxX = Math.max(10, cardLeft - adW - 14);
+        targetX = 10 + Math.random() * Math.max(1, sideMaxX - 10);
+        targetY = 54 + Math.random() * Math.max(1, maxY - 90);
+      } else if (preferredSide === "right") {
+        const cardRight = loginCard ? loginCard.getBoundingClientRect().right : window.innerWidth * 0.72;
+        const sideMinX = Math.min(maxX, cardRight + 14);
+        targetX = sideMinX + Math.random() * Math.max(1, maxX - sideMinX);
+        targetY = 54 + Math.random() * Math.max(1, maxY - 90);
+      } else if (loginCard && Math.random() < 0.5) {
         const cardRect = loginCard.getBoundingClientRect();
         targetX = cardRect.left + Math.random() * Math.max(20, cardRect.width - adW * 0.6) - 20;
         targetY = cardRect.top + Math.random() * Math.max(20, cardRect.height - adH * 0.6) - 10;
@@ -1941,6 +1966,27 @@ document.addEventListener("DOMContentLoaded", () => {
       adEl.style.top = `${clampedY}px`;
       adEl.style.transform = `rotate(${tilt}deg)`;
     }
+  }
+
+  function ensureStageSidePopups() {
+    if (appState.calmMode || appState.konamiPretty) return;
+    const layer = getEl("popup-ad-layer");
+    if (!layer) return;
+
+    const floatingAds = Array.from(
+      layer.querySelectorAll(".fake-ad:not(.page-wide-ppu):not(.idle-pause-ppu)")
+    );
+    if (floatingAds.length >= 2) return;
+
+    if (floatingAds.length === 0) {
+      spawnPopupAd(true, false, "left");
+      spawnPopupAd(true, false, "right");
+      return;
+    }
+
+    const existingRect = floatingAds[0].getBoundingClientRect();
+    const isOnLeft = existingRect.left + existingRect.width / 2 < window.innerWidth / 2;
+    spawnPopupAd(true, false, isOnLeft ? "right" : "left");
   }
 
   function scheduleNextPopup() {
@@ -1957,9 +2003,6 @@ document.addEventListener("DOMContentLoaded", () => {
   function scheduleInitialPopups() {
     clearTimeout(appState.timers.popupInit1);
     clearTimeout(appState.timers.popupInit2);
-    appState.timers.popupInit1 = setTimeout(() => {
-      spawnPopupAd(true);
-    }, 4000);
   }
 
   function resetIdlePopupTimer() {
