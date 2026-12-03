@@ -414,6 +414,12 @@ body::before {
   background: #ffffaa;
   color: #0000ff;
   transform: rotate(0.6deg);
+  text-transform: none;
+}
+
+#username-input.font-pixel,
+.chaos-input.font-pixel {
+  text-transform: none;
 }
 
 .chaos-input::placeholder {
@@ -457,6 +463,26 @@ body::before {
 .chaos-btn:active {
   transform: translate(2px, 2px);
   box-shadow: 1px 1px 0 #000;
+}
+
+.chaos-btn:disabled {
+  background: #9ca3af !important;
+  color: #4b5563 !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: none;
+  opacity: 0.65;
+}
+
+.kb-header-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.kb-special-btn.active {
+  background: var(--neon-lime);
+  color: #000;
+  border: 2px inset #fff;
 }
 
 .btn-lime {
@@ -614,8 +640,28 @@ body::before {
 
 .rules-list {
   margin: 0;
-  padding-left: 20px;
+  padding-left: 18px;
   font-size: 14px;
+  list-style: none;
+}
+
+.rules-list li {
+  margin-bottom: 4px;
+}
+
+.rules-list li.rule-reveal {
+  animation: ruleReveal 0.28s ease-out;
+}
+
+@keyframes ruleReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .rules-list li.rule-pass {
@@ -625,6 +671,16 @@ body::before {
 
 .rules-list li.rule-fail {
   color: #cc0000;
+}
+
+.rule-sum-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  font-size: 12px;
+  background: #fff;
+  border: 1px solid currentColor;
+  border-radius: 4px;
 }
 
 .rules-resolution {

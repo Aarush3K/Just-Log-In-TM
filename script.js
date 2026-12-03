@@ -21,13 +21,13 @@ document.addEventListener("DOMContentLoaded", () => {
     // Stage 1: Username
     username: "",
     lastScrambled: "",
+    kbShift: false,
 
     // Stage 2: Password slot machine
     password: "",
     slotIndex: 0,
     slotSpinning: false,
-    rulesContradictActive: false,
-    rulesResolved: false,
+    unlockedPasswordRule: 1,
 
     // Stage 3: Runaway submit button
     dodges: 0,
@@ -71,7 +71,12 @@ document.addEventListener("DOMContentLoaded", () => {
   /* ========================================================================
      2. CONSTANTS & DATA TABLES
      ======================================================================== */
-  const SLOT_CHARS = ["A", "e", "X", "7", "i", "K", "0", "o", "Z", "!", "u", "9", "M", "a", "#", "4"];
+  const SLOT_CHARS = [
+    "A", "a", "B", "e", "C", "i", "D", "n", "E", "o", "K", "r", "M", "s", "N", "t",
+    "P", "u", "R", "S", "T", "X", "Z",
+    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+    "!", "@", "#", "$", "%", "&", "*", "?"
+  ];
   const DODGE_LABELS = ["Submit", "Don't", "Maybe", "Stop it", "Please?", "Ok fine"];
   const KONAMI_SEQUENCE = [
     "ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown",
@@ -182,6 +187,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (stageNum === 4) onEnterStage4();
     if (stageNum === 5) onEnterStage5();
     if (stageNum === 6) onEnterStage6();
+
+    ensureStageSidePopups();
   }
 
   /* ========================================================================
@@ -205,18 +212,72 @@ document.addEventListener("DOMContentLoaded", () => {
     return shifted.reverse().join("");
   }
 
+  function getUsernameRules(username) {
+    return [
+      {
+        text: "Must be at least 6 characters long.",
+        pass: username.length >= 6
+      },
+      {
+        text: "Must contain at least 1 uppercase letter (A–Z).",
+        pass: /[A-Z]/.test(username)
+      },
+      {
+        text: "Must contain at least 1 number (0–9).",
+        pass: /[0-9]/.test(username)
+      },
+      {
+        text: "Must contain at least 1 special character (e.g., !@#$%^&*_-).",
+        pass: /[^A-Za-z0-9\s]/.test(username)
+      }
+    ];
+  }
+
+  function renderUsernameRules() {
+    const list = getEl("username-rules-list");
+    const nextBtn = getEl("stage-1-next-btn");
+    const rules = getUsernameRules(appState.username);
+
+    if (list) {
+      list.innerHTML = "";
+      rules.forEach((rule) => {
+        const li = document.createElement("li");
+        li.textContent = `${rule.pass ? "✅" : "❌"} ${rule.text}`;
+        li.className = rule.pass ? "rule-pass" : "rule-fail";
+        list.appendChild(li);
+      });
+    }
+
+    if (nextBtn) {
+      nextBtn.disabled = !rules.every((rule) => rule.pass);
+    }
+  }
+
   function syncUsernameDisplay() {
     const input = getEl("username-input");
-    if (!input) return;
-    const scrambled = scrambleUsername(appState.username);
-    appState.lastScrambled = scrambled;
-    input.value = scrambled;
+    if (input) {
+      const scrambled = scrambleUsername(appState.username);
+      appState.lastScrambled = scrambled;
+      input.value = scrambled;
+    }
+    renderUsernameRules();
+  }
+
+  function updateMouseKeyboardLabels() {
+    const container = getEl("mouse-kb-keys");
+    if (!container) return;
+    container.querySelectorAll(".kb-key").forEach((btn) => {
+      const base = btn.dataset.baseChar || btn.textContent;
+      if (/^[a-z]$/i.test(base)) {
+        btn.textContent = appState.kbShift ? base.toUpperCase() : base.toLowerCase();
+      }
+    });
   }
 
   function buildMouseKeyboard() {
     const container = getEl("mouse-kb-keys");
     if (!container) return;
-    const chars = "QWERTYUIOPASDFGHJKLZXCVBNM1234567890_".split("");
+    const chars = "qwertyuiopasdfghjklzxcvbnm1234567890!@#$%^&*_-".split("");
     // Deterministic chaotic shuffle so it looks terrible every reset
     const shuffled = chars.slice().sort(() => Math.random() - 0.5);
     container.innerHTML = "";
@@ -224,9 +285,12 @@ document.addEventListener("DOMContentLoaded", () => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "kb-key";
-      btn.textContent = ch;
+      btn.dataset.baseChar = ch;
+      const isAlpha = /^[a-z]$/i.test(ch);
+      btn.textContent = isAlpha && appState.kbShift ? ch.toUpperCase() : ch;
       btn.addEventListener("click", () => {
-        appState.username += ch.toLowerCase();
+        const charToAdd = isAlpha ? (appState.kbShift ? ch.toUpperCase() : ch.toLowerCase()) : ch;
+        appState.username += charToAdd;
         syncUsernameDisplay();
       });
       container.appendChild(btn);
@@ -238,9 +302,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const nextBtn = getEl("stage-1-next-btn");
     const toggleKbBtn = getEl("toggle-mouse-kb-btn");
     const kbBox = getEl("mouse-keyboard");
+    const shiftBtn = getEl("kb-shift-btn");
     const backspaceBtn = getEl("kb-backspace-btn");
 
     buildMouseKeyboard();
+    renderUsernameRules();
 
     if (input) {
       input.addEventListener("input", (event) => {
@@ -269,6 +335,15 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     }
 
+    if (shiftBtn) {
+      shiftBtn.addEventListener("click", () => {
+        appState.kbShift = !appState.kbShift;
+        shiftBtn.classList.toggle("active", appState.kbShift);
+        shiftBtn.setAttribute("aria-pressed", String(appState.kbShift));
+        updateMouseKeyboardLabels();
+      });
+    }
+
     if (backspaceBtn) {
       backspaceBtn.addEventListener("click", () => {
         appState.username = appState.username.slice(0, -1);
@@ -278,32 +353,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (nextBtn) {
       nextBtn.addEventListener("click", () => {
-        const cleaned = appState.username.trim();
-        if (cleaned.length >= 2) {
+        const rules = getUsernameRules(appState.username);
+        if (rules.every((rule) => rule.pass)) {
           goToStage(2);
           return;
         }
-        appState.stageAttempts[1] += 1;
-        dropPatience(10);
-
-        // Hidden fallback: after 5 failed tries, let the user pass anyway
-        if (appState.stageAttempts[1] >= 5) {
-          appState.username = `Guest_${Math.floor(Math.random() * 900 + 100)}`;
-          syncUsernameDisplay();
-          showMessage(`Fine. We assigned you "${appState.username}" out of pity. Moving on!`, false);
-          goToStage(2);
-          return;
-        }
-        showMessage(
-          `Username too short (need 2+ chars). Hint: use keyboard or Mouse Keyboard! (${appState.stageAttempts[1]}/5)`,
-          true
-        );
+        renderUsernameRules();
+        dropPatience(5);
+        showMessage("All 4 username requirements must pass before locking in!", true);
       });
     }
   }
 
   /* ========================================================================
-     5. STAGE 2: PASSWORD SLOT MACHINE + CONTRADICTING RULES
+     5. STAGE 2: PASSWORD SLOT MACHINE + PROGRESSIVE RULE CHAIN
      ======================================================================== */
   function renderSlotDisplay() {
     const prevEl = getEl("slot-prev");
@@ -317,52 +380,72 @@ document.addEventListener("DOMContentLoaded", () => {
     if (nextEl) nextEl.textContent = SLOT_CHARS[nextIdx];
   }
 
-  function countVowels(str) {
-    const matches = str.match(/[aeiouAEIOU]/g);
-    return matches ? matches.length : 0;
+  function sumDigits(str) {
+    const digits = str.match(/[0-9]/g);
+    if (!digits) return 0;
+    return digits.reduce((acc, d) => acc + Number(d), 0);
+  }
+
+  function getPasswordRules(pw) {
+    const digitSum = sumDigits(pw);
+    return [
+      {
+        text: "Rule 1: Your password must be at least 6 characters long.",
+        pass: pw.length >= 6
+      },
+      {
+        text: "Rule 2: Your password must include at least 1 uppercase letter AND 1 number.",
+        pass: /[A-Z]/.test(pw) && /[0-9]/.test(pw)
+      },
+      {
+        text: "Rule 3: Your password must include at least 1 special symbol (! @ # $ % & * ?) to appease the security gods.",
+        pass: /[!@#$%&*?]/.test(pw)
+      },
+      {
+        text: "Rule 4: The digits in your password must add up to at least 10 (e.g., 7 + 3 = 10).",
+        badge: `Current sum: ${digitSum}/10`,
+        pass: digitSum >= 10
+      },
+      {
+        text: "Rule 5: Your password must contain the letter M or A (in honor of MNNIT / Avishkar 2026).",
+        pass: /[MAma]/.test(pw)
+      },
+      {
+        text: "Rule 6: Your password must not end with a number (ending with a digit is 'too predictable').",
+        pass: pw.length > 0 && !/[0-9]$/.test(pw)
+      }
+    ];
   }
 
   function renderPasswordRules() {
     const list = getEl("password-rules-list");
-    const resolution = getEl("rules-resolution");
-    if (!list) return;
+    const nextBtn = getEl("stage-2-next-btn");
+    const rules = getPasswordRules(appState.password);
 
-    const pw = appState.password;
-    const vowels = countVowels(pw);
-    const rules = [
-      {
-        text: "Rule 1: Must be at least 4 characters long.",
-        pass: pw.length >= 4
-      },
-      {
-        text: "Rule 2: Must contain NO vowels (A, E, I, O, U).",
-        pass: appState.rulesResolved ? true : vowels === 0 && pw.length > 0
-      }
-    ];
+    const prevUnlocked = appState.unlockedPasswordRule;
+    while (appState.unlockedPasswordRule < rules.length && rules[appState.unlockedPasswordRule - 1].pass) {
+      appState.unlockedPasswordRule += 1;
+    }
 
-    if (appState.rulesContradictActive) {
-      rules.push({
-        text: "Rule 3: Must contain at least 2 vowels (A, E, I, O, U).",
-        pass: appState.rulesResolved ? true : vowels >= 2
+    if (list) {
+      list.innerHTML = "";
+      rules.slice(0, appState.unlockedPasswordRule).forEach((rule, idx) => {
+        const li = document.createElement("li");
+        li.className = `${rule.pass ? "rule-pass" : "rule-fail"}${idx >= prevUnlocked ? " rule-reveal" : ""}`;
+        li.textContent = `${rule.pass ? "✅" : "❌"} ${rule.text}`;
+        if (rule.badge) {
+          const badge = document.createElement("span");
+          badge.className = "rule-sum-badge";
+          badge.textContent = rule.badge;
+          li.appendChild(badge);
+        }
+        list.appendChild(li);
       });
     }
 
-    list.innerHTML = "";
-    rules.forEach((rule) => {
-      const li = document.createElement("li");
-      li.textContent = `${rule.pass ? "✅" : "❌"} ${rule.text}`;
-      li.className = rule.pass ? "rule-pass" : "rule-fail";
-      list.appendChild(li);
-    });
-
-    if (resolution) {
-      if (appState.rulesResolved) {
-        resolution.textContent =
-          "⚖️ COURT RULING: Rules 2 & 3 have cancelled each other out in arbitration. Any 4+ slot characters accepted!";
-        resolution.classList.remove("hidden");
-      } else {
-        resolution.classList.add("hidden");
-      }
+    if (nextBtn) {
+      const allSixPass = appState.unlockedPasswordRule === rules.length && rules.every((rule) => rule.pass);
+      nextBtn.disabled = !allSixPass;
     }
   }
 
@@ -375,22 +458,9 @@ document.addEventListener("DOMContentLoaded", () => {
   function onEnterStage2() {
     clearTimeout(appState.timers.ruleContradict);
     clearTimeout(appState.timers.ruleResolve);
-    appState.rulesContradictActive = false;
-    appState.rulesResolved = false;
+    appState.unlockedPasswordRule = 1;
     renderSlotDisplay();
     syncPasswordField();
-
-    // Gag: contradicting rule pops in after 1.4s, then resolves itself after 3.8s
-    appState.timers.ruleContradict = setTimeout(() => {
-      appState.rulesContradictActive = true;
-      renderPasswordRules();
-    }, 1400);
-
-    appState.timers.ruleResolve = setTimeout(() => {
-      appState.rulesContradictActive = true;
-      appState.rulesResolved = true;
-      renderPasswordRules();
-    }, 3800);
   }
 
   // Gag: spinning slot reel for character entry
@@ -410,10 +480,20 @@ document.addEventListener("DOMContentLoaded", () => {
     }, 45);
   }
 
+  function nudgeSlotReel(delta) {
+    if (appState.slotSpinning) return;
+    const len = SLOT_CHARS.length;
+    appState.slotIndex = (appState.slotIndex + delta + len) % len;
+    renderSlotDisplay();
+  }
+
   function initStage2() {
     const pwField = getEl("password-readonly");
+    const backspaceBtn = getEl("password-backspace-btn");
     const clearBtn = getEl("password-clear-btn");
+    const nudgePrevBtn = getEl("nudge-prev-btn");
     const spinBtn = getEl("spin-slot-btn");
+    const nudgeNextBtn = getEl("nudge-next-btn");
     const addBtn = getEl("add-char-btn");
     const nextBtn = getEl("stage-2-next-btn");
 
@@ -424,6 +504,13 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     }
 
+    if (backspaceBtn) {
+      backspaceBtn.addEventListener("click", () => {
+        appState.password = appState.password.slice(0, -1);
+        syncPasswordField();
+      });
+    }
+
     if (clearBtn) {
       clearBtn.addEventListener("click", () => {
         appState.password = "";
@@ -431,8 +518,16 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     }
 
+    if (nudgePrevBtn) {
+      nudgePrevBtn.addEventListener("click", () => nudgeSlotReel(-1));
+    }
+
     if (spinBtn) {
       spinBtn.addEventListener("click", spinSlotReel);
+    }
+
+    if (nudgeNextBtn) {
+      nudgeNextBtn.addEventListener("click", () => nudgeSlotReel(1));
     }
 
     if (addBtn) {
@@ -444,43 +539,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (nextBtn) {
       nextBtn.addEventListener("click", () => {
-        if (appState.password.length >= 4 && appState.rulesResolved) {
+        const rules = getPasswordRules(appState.password);
+        const allSixPass = appState.unlockedPasswordRule === rules.length && rules.every((rule) => rule.pass);
+        if (allSixPass) {
           goToStage(3);
           return;
         }
-        appState.stageAttempts[2] += 1;
-        dropPatience(10);
-
-        // If they already built 4+ chars while rules were contradicting, speed-resolve on 2nd click
-        if (appState.password.length >= 4 && appState.stageAttempts[2] >= 2) {
-          appState.rulesContradictActive = true;
-          appState.rulesResolved = true;
-          renderPasswordRules();
-          goToStage(3);
-          return;
-        }
-
-        // Hidden fallback: after 5 tries, auto-complete a valid password and advance
-        if (appState.stageAttempts[2] >= 5) {
-          while (appState.password.length < 4) {
-            appState.password += SLOT_CHARS[appState.password.length];
-          }
-          appState.rulesContradictActive = true;
-          appState.rulesResolved = true;
-          syncPasswordField();
-          showMessage("Security committee gave up. Password force-approved!", false);
-          goToStage(3);
-          return;
-        }
-
-        if (appState.password.length < 4) {
-          showMessage(
-            `Password only has ${appState.password.length} chars (need 4). Click ADD CHARACTER! (${appState.stageAttempts[2]}/5)`,
-            true
-          );
-        } else {
-          showMessage("Hold on — our legal team is still arguing about vowels. Try again in a sec!", true);
-        }
+        renderPasswordRules();
+        dropPatience(5);
+        showMessage("All 6 security rules must pass simultaneously before continuing!", true);
       });
     }
   }
@@ -1840,7 +1907,89 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let lastIdlePopupAt = 0;
 
-  function spawnPopupAd(forceStandard, bypassBlockingOverlay) {
+  function pickNonOverlappingPopupPosition(adEl, layer, adW, adH, preferredSide) {
+    const existingRects = Array.from(
+      layer.querySelectorAll(".fake-ad:not(.page-wide-ppu):not(.idle-pause-ppu)")
+    )
+      .filter((el) => el !== adEl)
+      .map((el) => el.getBoundingClientRect());
+
+    const maxX = Math.max(10, window.innerWidth - adW - 10);
+    const maxY = Math.max(44, window.innerHeight - adH - 10);
+    const buffer = 12;
+
+    const isFree = (x, y) => {
+      const left = x - buffer;
+      const right = x + adW + buffer;
+      const top = y - buffer;
+      const bottom = y + adH + buffer;
+      return existingRects.every(
+        (r) => right <= r.left || left >= r.right || bottom <= r.top || top >= r.bottom
+      );
+    };
+
+    const loginCard = document.querySelector(".login-card");
+    const cardRect = loginCard ? loginCard.getBoundingClientRect() : null;
+
+    const sampleSide = (side, attempts) => {
+      for (let i = 0; i < attempts; i += 1) {
+        let minX = 10;
+        let rangeMaxX = maxX;
+        if (side === "left" && cardRect) {
+          rangeMaxX = Math.max(10, cardRect.left - adW - 14);
+        } else if (side === "right" && cardRect) {
+          minX = Math.min(maxX, cardRect.right + 14);
+        }
+        const x = Math.round(minX + Math.random() * Math.max(1, rangeMaxX - minX));
+        const y = Math.round(48 + Math.random() * Math.max(1, maxY - 48));
+        if (isFree(x, y)) return { x, y };
+      }
+      return null;
+    };
+
+    if (preferredSide) {
+      const primary = sampleSide(preferredSide, 25);
+      if (primary) return primary;
+      const otherSide = preferredSide === "left" ? "right" : "left";
+      const secondary = sampleSide(otherSide, 20);
+      if (secondary) return secondary;
+    }
+
+    // Open-space random search (top/bottom/anywhere in viewport)
+    for (let i = 0; i < 35; i += 1) {
+      const x = Math.round(10 + Math.random() * Math.max(1, maxX - 10));
+      const y = Math.round(44 + Math.random() * Math.max(1, maxY - 44));
+      if (isFree(x, y)) return { x, y };
+    }
+
+    // Deterministic grid scan fallback; pick first free or least-overlapping spot
+    let bestSpot = { x: 10, y: 44 };
+    let bestOverlapArea = Infinity;
+    const cols = 8;
+    const rows = 6;
+    for (let r = 0; r < rows; r += 1) {
+      for (let c = 0; c < cols; c += 1) {
+        const x = Math.round(10 + ((maxX - 10) * c) / Math.max(1, cols - 1));
+        const y = Math.round(44 + ((maxY - 44) * r) / Math.max(1, rows - 1));
+        if (isFree(x, y)) return { x, y };
+
+        let overlapArea = 0;
+        existingRects.forEach((rect) => {
+          const ox = Math.max(0, Math.min(x + adW + buffer, rect.right) - Math.max(x - buffer, rect.left));
+          const oy = Math.max(0, Math.min(y + adH + buffer, rect.bottom) - Math.max(y - buffer, rect.top));
+          overlapArea += ox * oy;
+        });
+        if (overlapArea < bestOverlapArea) {
+          bestOverlapArea = overlapArea;
+          bestSpot = { x, y };
+        }
+      }
+    }
+
+    return bestSpot;
+  }
+
+  function spawnPopupAd(forceStandard, bypassBlockingOverlay, preferredSide) {
     if (appState.calmMode || appState.konamiPretty) return;
 
     const layer = getEl("popup-ad-layer");
@@ -1852,9 +2001,9 @@ document.addEventListener("DOMContentLoaded", () => {
     );
     if (hasBlockingOverlay && !bypassBlockingOverlay) return;
 
-    // Cap total active floating pop-ups at 2 max
+    // Cap total active floating pop-ups at 8 max so carried-over + 2 new stage ads fit
     const floatingCount = layer.querySelectorAll(".fake-ad:not(.page-wide-ppu):not(.idle-pause-ppu)").length;
-    if (floatingCount >= 2) return;
+    if (floatingCount >= 8) return;
 
     const allowPageWide = !forceStandard && !hasBlockingOverlay && Math.random() < 0.25;
     const template = nextPopupTemplate(allowPageWide);
@@ -1863,32 +2012,27 @@ document.addEventListener("DOMContentLoaded", () => {
     layer.appendChild(rootNode);
 
     if (!template.isPageWide) {
-      const adWidth = Math.round(260 + Math.random() * 80);
+      const adWidth = preferredSide ? Math.round(255 + Math.random() * 45) : Math.round(260 + Math.random() * 80);
       adEl.style.width = `${adWidth}px`;
 
       const adW = adEl.offsetWidth || adWidth;
       const adH = adEl.offsetHeight || 180;
-      const maxX = Math.max(10, window.innerWidth - adW - 10);
-      const maxY = Math.max(44, window.innerHeight - adH - 10);
-
-      let targetX = 10 + Math.random() * Math.max(1, maxX - 10);
-      let targetY = 44 + Math.random() * Math.max(1, maxY - 44);
-
-      const loginCard = document.querySelector(".login-card");
-      if (loginCard && Math.random() < 0.5) {
-        const cardRect = loginCard.getBoundingClientRect();
-        targetX = cardRect.left + Math.random() * Math.max(20, cardRect.width - adW * 0.6) - 20;
-        targetY = cardRect.top + Math.random() * Math.max(20, cardRect.height - adH * 0.6) - 10;
-      }
-
-      const clampedX = Math.max(10, Math.min(maxX, Math.round(targetX)));
-      const clampedY = Math.max(44, Math.min(maxY, Math.round(targetY)));
+      const pos = pickNonOverlappingPopupPosition(adEl, layer, adW, adH, preferredSide);
       const tilt = (Math.random() * 6 - 3).toFixed(1);
 
-      adEl.style.left = `${clampedX}px`;
-      adEl.style.top = `${clampedY}px`;
+      adEl.style.left = `${pos.x}px`;
+      adEl.style.top = `${pos.y}px`;
       adEl.style.transform = `rotate(${tilt}deg)`;
     }
+  }
+
+  function ensureStageSidePopups() {
+    if (appState.calmMode || appState.konamiPretty) return;
+    const layer = getEl("popup-ad-layer");
+    if (!layer) return;
+
+    spawnPopupAd(true, false, "left");
+    spawnPopupAd(true, false, "right");
   }
 
   function scheduleNextPopup() {
@@ -1905,9 +2049,6 @@ document.addEventListener("DOMContentLoaded", () => {
   function scheduleInitialPopups() {
     clearTimeout(appState.timers.popupInit1);
     clearTimeout(appState.timers.popupInit2);
-    appState.timers.popupInit1 = setTimeout(() => {
-      spawnPopupAd(true);
-    }, 4000);
   }
 
   function resetIdlePopupTimer() {
@@ -2039,11 +2180,11 @@ document.addEventListener("DOMContentLoaded", () => {
     appState.patience = 100;
     appState.username = "";
     appState.lastScrambled = "";
+    appState.kbShift = false;
     appState.password = "";
     appState.slotIndex = 0;
     appState.slotSpinning = false;
-    appState.rulesContradictActive = false;
-    appState.rulesResolved = false;
+    appState.unlockedPasswordRule = 1;
     appState.dodges = 0;
     appState.captchaAttempts = 0;
     appState.captchaSelected = [];
@@ -2062,7 +2203,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const kbBox = getEl("mouse-keyboard");
     if (kbBox) kbBox.classList.add("hidden");
+    const shiftBtn = getEl("kb-shift-btn");
+    if (shiftBtn) {
+      shiftBtn.classList.remove("active");
+      shiftBtn.setAttribute("aria-pressed", "false");
+    }
     buildMouseKeyboard();
+    syncUsernameDisplay();
+    syncPasswordField();
 
     const popupLayer = getEl("popup-ad-layer");
     if (popupLayer) popupLayer.innerHTML = "";
