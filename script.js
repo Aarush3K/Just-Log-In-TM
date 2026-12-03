@@ -16,6 +16,7 @@ document.addEventListener("DOMContentLoaded", () => {
     calmMode: false,
     konamiPretty: false,
     konamiIndex: 0,
+    ratingPopupShown: false,
 
     // Stage 1: Username
     username: "",
@@ -47,6 +48,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // Laggy cursor trail buffer & active timer handles
     cursorQueue: [],
     cursorPos: { x: -100, y: -100 },
+    realCursorPos: { x: -100, y: -100 },
     titleIndex: 0,
     supportIndex: 0,
     timers: {
@@ -57,7 +59,12 @@ document.addEventListener("DOMContentLoaded", () => {
       konami: null,
       glitchRestore: null,
       confettiRaf: null,
-      cursorRaf: null
+      cursorRaf: null,
+      popupSpawn: null,
+      popupInit1: null,
+      popupInit2: null,
+      idlePopup: null,
+      ratingPopup: null
     }
   };
 
@@ -880,6 +887,8 @@ document.addEventListener("DOMContentLoaded", () => {
     let wasInsideRunawayBtn = false;
 
     window.addEventListener("mousemove", (event) => {
+      appState.realCursorPos.x = event.clientX;
+      appState.realCursorPos.y = event.clientY;
       appState.cursorQueue.push({ x: event.clientX, y: event.clientY, t: performance.now() });
     });
 
@@ -977,6 +986,18 @@ document.addEventListener("DOMContentLoaded", () => {
         // Stage 3 runaway button dodges immediately before its 5th dodge
         if (control.id === "runaway-submit-btn" && appState.dodges < 5) {
           return;
+        }
+
+        // Pop-up close buttons dodge immediately on click until their dodge quota is exhausted
+        if (control.classList.contains("ad-close-btn")) {
+          if (control.classList.contains("disabled-close")) {
+            return;
+          }
+          const dodges = Number(control.dataset.dodges || 0);
+          const maxDodges = Number(control.dataset.maxDodges || 0);
+          if (dodges < maxDodges) {
+            return;
+          }
         }
 
         if (control.dataset.spinning === "true") {
@@ -1166,21 +1187,786 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Gag: Fake ad popups & hostile cookie banner
-  function initFakeAdsAndCookies() {
-    document.querySelectorAll(".ad-close-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const adId = btn.getAttribute("data-ad");
-        const adEl = adId ? getEl(adId) : null;
-        if (adEl) adEl.classList.add("hidden");
+  const POPUP_TEMPLATES = [
+    {
+      id: "mnnit-proxy",
+      title: "MNNIT_PROXY_ATTENDANCE.EXE",
+      headline: "⚠️ 74.9% Attendance Detected!",
+      body: "Click here to beg your prof before debarment. Lab marks sold separately.",
+      btnText: "BEG FOR 0.1% ATTENDANCE",
+      quip: "Prof replied: 'See me after End-Sem.' Patience dropped by 1%.",
+      fontClass: "font-comic",
+      hasProgress: true,
+      patienceCost: 1
+    },
+    {
+      id: "mp-hall-ac",
+      title: "MP_HALL_AC_STATUS.DLL",
+      headline: "🥶 MP Hall AC: 14°C in December",
+      body: "Warning: Arctic wind chill detected inside MP Hall. Bring a hoodie and hot chai.",
+      btnText: "REQUEST HEATER",
+      quip: "Request denied. AC lowered to 12°C out of spite.",
+      fontClass: "font-times",
+      patienceCost: 1
+    },
+    {
+      id: "ganga-gate-momos",
+      title: "GANGA_GATE_MOMOS.BAT",
+      headline: "🥟 Hot Momos & Maggi Outside Ganga Gate!",
+      body: "Verify you are not a hosteller sneaking out after curfew to claim extra chutney.",
+      btnText: "VERIFY & ORDER",
+      quip: "Guard spotted your laggy cursor. Back to hostel!",
+      fontClass: "font-papyrus",
+      patienceCost: 1
+    },
+    {
+      id: "sac-wifi",
+      title: "SAC_WIFI_AUTHENTICATOR",
+      headline: "📶 MNNIT Wi-Fi Expired (47th Time Today)",
+      body: "Your captive portal session timed out mid-click. Please re-authenticate your soul.",
+      btnText: "RE-LOGIN TO WI-FI",
+      quip: "Connected! Speed: 0.004 Mbps.",
+      fontClass: "font-pixel",
+      hasProgress: true,
+      patienceCost: 1
+    },
+    {
+      id: "cafeteria-bill",
+      title: "CAFETERIA_BILL_SPLITTER",
+      headline: "💸 Senior Detected Nearby!",
+      body: "Automatically transferring Dew + Samosa snack bill to your UPI ID...",
+      btnText: "CANCEL TRANSFER",
+      quip: "Cancel button actually tipped ₹50 extra. Respect your seniors!",
+      fontClass: "font-comic",
+      patienceCost: 1
+    },
+    {
+      id: "avishkar-vip",
+      title: "AVISHKAR_2026_VIP_PASS.EXE",
+      headline: "🎟️ Skip All 6 Login Stages Instantly!",
+      body: "Offer valid only at Avishkar 2026, MNNIT. (Terms: doesn't actually work).",
+      btnText: "ACTIVATE VIP PASS",
+      quip: "VIP Pass redeemed for 0 stages skipped. Good luck!",
+      fontClass: "font-impact",
+      patienceCost: 1
+    },
+    {
+      id: "uxpected-judges",
+      title: "UXPECTED_DISASTER_JUDGES.SYS",
+      headline: "👀 Judges Are Watching Your Cursor Lag",
+      body: "Evaluators are currently judging your 320ms 🫵 aim. Act natural.",
+      btnText: "ACT NATURAL",
+      quip: "You panicked and missed the button anyway.",
+      fontClass: "font-pixel",
+      patienceCost: 1
+    },
+    {
+      id: "dark-patterns-pro",
+      title: "DARK_PATTERNS_MONTHLY",
+      headline: "🔥 Subscribe to UXpected Disaster Pro™",
+      body: "Unlock 200% more misaligned buttons, hostile checkboxes, and fake loading bars!",
+      btnText: "SUBSCRIBE (₹0/SEC)",
+      quip: "Subscribed! Your next click will feel slightly worse.",
+      fontClass: "font-comic",
+      patienceCost: 1
+    },
+    {
+      id: "extra-patience",
+      title: "FREE_PATIENCE_64GB.EXE",
+      headline: "⚡ Download 64GB Extra Patience!",
+      body: "Your frustration meter looks thirsty. Click to hydrate your willpower.",
+      btnText: "DOWNLOAD PATIENCE",
+      quip: "Nice try. We downloaded 0KB of patience and 1% regret.",
+      fontClass: "font-impact",
+      hasProgress: true,
+      patienceCost: 1
+    },
+    {
+      id: "css-singles",
+      title: "CSS_SINGLES.DLL",
+      headline: "💘 Single <div>s in Your Area",
+      body: "Unstyled elements want to overlap with YOU tonight!",
+      btnText: "MEET <DIV>S",
+      quip: "Every z-index in a 5-mile radius just increased by 9000.",
+      fontClass: "font-papyrus",
+      patienceCost: 1
+    },
+    {
+      id: "cursor-oil",
+      title: "ANTI_LAG_CURSOR_OIL.COM",
+      headline: "🛢️ Buy Anti-Lag Cursor Oil (₹9,999)",
+      body: "Lubricate your 🫵 emoji to reduce input delay from 320ms to 319ms!",
+      btnText: "BUY NOW",
+      quip: "Payment failed: insufficient patience.",
+      fontClass: "font-times",
+      patienceCost: 1
+    },
+    {
+      id: "emotional-cookies",
+      title: "COOKIES_V2_EMOTIONAL.JS",
+      headline: "🍪 Cookie Consent v2.0",
+      body: "Accept all 4 billion emotional cookies, third-party regrets, and campus rumors.",
+      btnText: "ACCEPT 4B COOKIES",
+      quip: "4,000,000,000 cookies stored in your feelings.",
+      fontClass: "font-comic",
+      patienceCost: 1
+    },
+    {
+      id: "mandatory-terms",
+      title: "MANDATORY_TERMS_V99.PDF",
+      headline: "📜 Mandatory Terms & Conditions You Didn't Read",
+      body: "Scroll through 0.001% of our legal agreement before continuing:",
+      btnText: "I SURRENDER MY SOUL",
+      quip: "Soul notarized! Now close this tiny × button to continue.",
+      fontClass: "font-times",
+      isPageWide: true,
+      isTermsModal: true,
+      patienceCost: 1
+    },
+    {
+      id: "millionth-fail",
+      title: "1000000TH_FAILED_LOGIN.EXE",
+      headline: "🎉 CONGRATULATIONS! 1,000,000th Failed Login!",
+      body: "You are our luckiest frustrated user at Avishkar 2026! Claim your invisible trophy.",
+      btnText: "CLAIM INVISIBLE TROPHY",
+      quip: "Trophy claimed! (Check your imagination, it's right there.)",
+      fontClass: "font-impact",
+      isPageWide: true,
+      hasProgress: true,
+      patienceCost: 1
+    },
+    {
+      id: "fake-close-trap",
+      title: "SYSTEM_ALERT.EXE",
+      headline: "🛑 Urgent Window Notice!",
+      body: "Click the big button below to dismiss this alert immediately:",
+      btnText: "[ CLOSE AD ]",
+      quip: "Nice try. That's the decoy.",
+      fontClass: "font-comic",
+      extraClass: "fake-close-ppu",
+      isFakeCloseTrap: true,
+      patienceCost: 1
+    },
+    {
+      id: "terms-scroll-trap",
+      title: "TERMS_OF_SUFFERING.PDF",
+      headline: "📜 Terms of Suffering",
+      body: "Scroll all the way to the bottom of this 48px legal box to enable I Agree:",
+      btnText: "I Agree",
+      quip: "Terms of Suffering accepted!",
+      fontClass: "font-times",
+      isPageWide: true,
+      extraClass: "terms-scroll-ppu",
+      isTermsModal: true,
+      isStrictTerms: true,
+      patienceCost: 0
+    },
+    {
+      id: "cursor-battery-trap",
+      title: "CRITICAL_CURSOR_BSOD.SYS",
+      headline: "CRITICAL CURSOR WARNING",
+      body: "Your mouse cursor is running low on battery (3% remaining). Plug in your charger to restore normal pointer speed.",
+      btnText: "Boost Battery (+1%)",
+      quip: "Charging failed: incompatible aura",
+      fontClass: "font-pixel",
+      extraClass: "cursor-battery-ppu",
+      isBatteryModal: true,
+      patienceCost: 1
+    },
+    {
+      id: "spin-wheel-trap",
+      title: "NEWSLETTER_SPIN_WHEEL.EXE",
+      headline: "🎰 Newsletter Spin-the-Wheel!",
+      body: "Spin for a chance at Instant Login, 10% Off Suffering, or a Free Typo!",
+      btnText: "SPIN TO WIN!",
+      quip: "Congratulations! You won an Extra Pop-Up Ad!",
+      fontClass: "font-impact",
+      isPageWide: true,
+      extraClass: "spin-wheel-ppu",
+      isSpinWheel: true,
+      patienceCost: 1
+    }
+  ];
+
+  const IDLE_PAUSE_TEMPLATE = {
+    id: "idle-pause",
+    title: "NETFLIX_CHECK.SYS",
+    headline: "Are you still watching?",
+    body: "Are you still trying to log in, or did you give up?",
+    btnText: "Yes, I hate myself (Continue)",
+    quip: "Welcome back to your suffering.",
+    fontClass: "font-comic",
+    isPageWide: true,
+    extraClass: "idle-pause-ppu",
+    isIdleContinue: true,
+    patienceCost: 0
+  };
+
+  const RATING_MODAL_TEMPLATE = {
+    id: "rating-extortion",
+    title: "MANDATORY_FEEDBACK_SURVEY.HTA",
+    headline: "⭐ Rate Your Experience with Just Log In™",
+    body: "Your opinion is very important to us (provided it is 5 stars).",
+    btnText: "Submit Rating",
+    quip: "5 stars recorded!",
+    fontClass: "font-comic",
+    isPageWide: true,
+    extraClass: "rating-ppu",
+    isRatingModal: true,
+    isMandatoryClose: true,
+    patienceCost: 0
+  };
+
+  const RATING_NUDGES = [
+    "You sure about this? Look how hard the CSS worked.",
+    "Bold choice. Wanna try again before we notify the Dean?",
+    "Error 406: Rating too low. Please recalibrate your standards.",
+    "We noticed you missed the 5th star. Let's fix that together.",
+    "Are you really going to give a hackathon project less than 5 stars?"
+  ];
+
+  const RATING_THANKYOUS = [
+    "Took you long enough. 5 stars recorded!",
+    "That wasn't so hard now, was it?",
+    "Finally, someone with refined taste.",
+    "We knew you'd come around eventually. Thank you for your completely uncoerced 5-star review!"
+  ];
+
+  let popupQueue = [];
+
+  function shuffleArray(list) {
+    const copy = list.slice();
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = tmp;
+    }
+    return copy;
+  }
+
+  function nextPopupTemplate(allowPageWide) {
+    if (popupQueue.length === 0) {
+      popupQueue = shuffleArray(POPUP_TEMPLATES);
+    }
+    if (!allowPageWide) {
+      const idx = popupQueue.findIndex((item) => !item.isPageWide);
+      if (idx !== -1) {
+        return popupQueue.splice(idx, 1)[0];
+      }
+      const standardOnly = POPUP_TEMPLATES.filter((item) => !item.isPageWide);
+      return standardOnly[Math.floor(Math.random() * standardOnly.length)];
+    }
+    return popupQueue.shift();
+  }
+
+  function pickClearDodgePosition(containerEl, btnEl, padX, padY, minBufferPx = 70) {
+    const containerRect = containerEl.getBoundingClientRect();
+    const btnW = btnEl.offsetWidth || 24;
+    const btnH = btnEl.offsetHeight || 24;
+    const minL = padX;
+    const maxL = Math.max(padX, containerEl.clientWidth - btnW - padX);
+    const minT = padY;
+    const maxT = Math.max(padY, containerEl.clientHeight - btnH - padY);
+
+    const pointsToAvoid = [appState.cursorPos, appState.realCursorPos].filter(
+      (pt) => pt && pt.x >= 0 && pt.y >= 0
+    );
+
+    const isClear = (candL, candT) => {
+      if (pointsToAvoid.length === 0) return true;
+      const left = containerRect.left + candL;
+      const right = left + btnW;
+      const top = containerRect.top + candT;
+      const bottom = top + btnH;
+
+      return pointsToAvoid.every((pt) => {
+        const dx = pt.x < left ? left - pt.x : pt.x > right ? pt.x - right : 0;
+        const dy = pt.y < top ? top - pt.y : pt.y > bottom ? pt.y - bottom : 0;
+        return Math.max(dx, dy) >= minBufferPx;
       });
+    };
+
+    for (let attempt = 0; attempt < 25; attempt += 1) {
+      const candL = minL + Math.random() * (maxL - minL);
+      const candT = minT + Math.random() * (maxT - minT);
+      if (isClear(candL, candT)) {
+        return { left: Math.round(candL), top: Math.round(candT) };
+      }
+    }
+
+    // Deterministic fallback: snap to the corner farthest from current cursor coordinates
+    const corners = [
+      { left: minL, top: minT },
+      { left: maxL, top: minT },
+      { left: minL, top: maxT },
+      { left: maxL, top: maxT }
+    ];
+    let bestCorner = corners[0];
+    let bestScore = -1;
+    corners.forEach((corner) => {
+      const cx = containerRect.left + corner.left + btnW / 2;
+      const cy = containerRect.top + corner.top + btnH / 2;
+      const minDist =
+        pointsToAvoid.length === 0
+          ? 0
+          : Math.min(...pointsToAvoid.map((pt) => Math.hypot(cx - pt.x, cy - pt.y)));
+      if (minDist > bestScore) {
+        bestScore = minDist;
+        bestCorner = corner;
+      }
     });
 
-    document.querySelectorAll(".ad-action-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const quip = btn.getAttribute("data-quip") || "Ad successfully wasted 1 second of your life.";
-        showMessage(quip, true);
+    return { left: Math.round(bestCorner.left), top: Math.round(bestCorner.top) };
+  }
+
+  function buildPopupElement(template, onCloseCallback) {
+    const adEl = document.createElement("aside");
+    const extraClasses = [
+      template.isPageWide ? "page-wide-ppu" : "",
+      template.extraClass || ""
+    ]
+      .filter(Boolean)
+      .join(" ");
+    adEl.className = `fake-ad${extraClasses ? ` ${extraClasses}` : ""}`;
+    adEl.setAttribute("aria-label", "Fake Advertisement");
+
+    const isFakeClose = template.extraClass === "fake-close-ppu";
+
+    const titlebar = document.createElement("div");
+    titlebar.className = `ad-titlebar font-pixel${!isFakeClose && Math.random() < 0.35 ? " close-left" : ""}`;
+
+    const titleSpan = document.createElement("span");
+    titleSpan.className = "ad-titlebar-text";
+    titleSpan.textContent = template.title;
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = `ad-close-btn${template.isMandatoryClose ? " disabled-close" : ""}`;
+    closeBtn.setAttribute("aria-label", template.isMandatoryClose ? "Feedback is mandatory" : "Close ad");
+    if (template.isMandatoryClose) {
+      closeBtn.title = "Feedback is mandatory";
+    }
+    closeBtn.textContent = "×";
+
+    const maxDodges = Math.floor(Math.random() * 4);
+    let dodgeCount = 0;
+    closeBtn.dataset.dodges = "0";
+    closeBtn.dataset.maxDodges = String(maxDodges);
+
+    titlebar.appendChild(titleSpan);
+    if (!isFakeClose) {
+      titlebar.appendChild(closeBtn);
+    }
+
+    const bodyEl = document.createElement("div");
+    bodyEl.className = `ad-body ${template.fontClass}`;
+
+    const strongEl = document.createElement("strong");
+    strongEl.textContent = template.headline;
+
+    const pEl = document.createElement("p");
+    pEl.textContent = template.body;
+
+    bodyEl.appendChild(strongEl);
+    bodyEl.appendChild(pEl);
+
+    let selectedStars = 0;
+    let ratingStatusEl = null;
+    let ratingNudgeEl = null;
+    let ratingArenaEl = null;
+    let ratingThankYouEl = null;
+    let lastNudgeIdx = -1;
+
+    if (template.isRatingModal) {
+      const starsRow = document.createElement("div");
+      starsRow.className = "rating-stars-row";
+
+      ratingStatusEl = document.createElement("div");
+      ratingStatusEl.className = "rating-status";
+      ratingStatusEl.textContent = "Selected: 0/5 ★ — Choose wisely.";
+
+      ratingNudgeEl = document.createElement("div");
+      ratingNudgeEl.className = "rating-nudge";
+      ratingNudgeEl.textContent = "Pro tip: Only 5 stars unlocks the exit.";
+
+      const starButtons = [];
+      for (let s = 1; s <= 5; s += 1) {
+        const starBtn = document.createElement("button");
+        starBtn.type = "button";
+        starBtn.className = "rating-star-btn";
+        starBtn.textContent = `${s} ★`;
+        starBtn.addEventListener("click", () => {
+          selectedStars = s;
+          starButtons.forEach((btn, idx) => {
+            btn.classList.toggle("selected", idx < s);
+          });
+          if (s < 5) {
+            ratingStatusEl.textContent = `Selected: ${s}/5 ★ — Really? After everything we built for you?`;
+          } else {
+            ratingStatusEl.textContent = "Selected: 5/5 ★ — Now that's what we call objectivity.";
+          }
+        });
+        starButtons.push(starBtn);
+        starsRow.appendChild(starBtn);
+      }
+
+      bodyEl.appendChild(starsRow);
+      bodyEl.appendChild(ratingStatusEl);
+      bodyEl.appendChild(ratingNudgeEl);
+    }
+
+    let termsBox = null;
+    if (template.isTermsModal) {
+      termsBox = document.createElement("div");
+      termsBox.className = "terms-scroll-box";
+      termsBox.innerHTML =
+        "<p><strong>Section 1.1:</strong> By breathing near this login screen, you agree that your 🫵 cursor lags by 320ms and every button takes 480ms to contemplate its existence.</p>" +
+        "<p><strong>Section 2.4:</strong> MNNIT MP Hall AC temperatures (14°C in December) are legally classified as 'character building' and non-refundable.</p>" +
+        "<p><strong>Section 3.7:</strong> All 74.9% attendance appeals must be submitted in triplicate to a server that only accepts requests on February 30th.</p>" +
+        "<p><strong>Section 4.9:</strong> Clicking 'Close' does not guarantee closure; the × button may dodge 0 to 3 times depending on planetary alignment at Avishkar 2026.</p>" +
+        "<p><strong>Section 5.0:</strong> Congrats, you actually scrolled to the bottom of a 48px box. You may now click I Agree.</p>";
+      bodyEl.appendChild(termsBox);
+    }
+
+    let batteryFlash = null;
+    if (template.isBatteryModal) {
+      const batBar = document.createElement("div");
+      batBar.className = "battery-bar";
+      const batFill = document.createElement("div");
+      batFill.className = "battery-fill";
+      batBar.appendChild(batFill);
+      bodyEl.appendChild(batBar);
+
+      batteryFlash = document.createElement("div");
+      batteryFlash.className = "battery-flash";
+      bodyEl.appendChild(batteryFlash);
+    }
+
+    let wheelDisc = null;
+    let wheelSpins = 0;
+    let wheelSpinning = false;
+    if (template.isSpinWheel) {
+      const wheelWrap = document.createElement("div");
+      wheelWrap.className = "spin-wheel-wrap";
+
+      const pointer = document.createElement("div");
+      pointer.className = "spin-wheel-pointer";
+      pointer.textContent = "▼";
+
+      wheelDisc = document.createElement("div");
+      wheelDisc.className = "spin-wheel-disc";
+
+      const labels = [
+        { cls: "wheel-label-1", text: "Instant Login" },
+        { cls: "wheel-label-2", text: "10% Off Suffering" },
+        { cls: "wheel-label-3", text: "Free Typo" },
+        { cls: "wheel-label-4", text: "Extra Pop-Up Ad" }
+      ];
+      labels.forEach((item) => {
+        const lbl = document.createElement("span");
+        lbl.className = `wheel-label ${item.cls}`;
+        lbl.textContent = item.text;
+        wheelDisc.appendChild(lbl);
       });
+
+      wheelWrap.appendChild(pointer);
+      wheelWrap.appendChild(wheelDisc);
+      bodyEl.appendChild(wheelWrap);
+    }
+
+    const actionBtn = document.createElement("button");
+    actionBtn.type = "button";
+    actionBtn.className = `ad-action-btn${template.isRatingModal ? " rating-submit-btn" : ""}`;
+    actionBtn.textContent = template.btnText;
+
+    if (template.isStrictTerms && termsBox) {
+      actionBtn.disabled = true;
+      termsBox.addEventListener("scroll", () => {
+        if (termsBox.scrollTop + termsBox.clientHeight >= termsBox.scrollHeight - 4) {
+          actionBtn.disabled = false;
+        }
+      });
+    }
+
+    let progressFill = null;
+    if (template.hasProgress) {
+      const progWrap = document.createElement("div");
+      progWrap.className = "ad-fake-progress";
+      progressFill = document.createElement("div");
+      progressFill.className = "ad-fake-progress-fill";
+      progWrap.appendChild(progressFill);
+      bodyEl.appendChild(progWrap);
+    }
+
+    let rootNode = adEl;
+    if (template.isPageWide) {
+      const backdrop = document.createElement("div");
+      backdrop.className = "page-wide-backdrop";
+      backdrop.appendChild(adEl);
+      rootNode = backdrop;
+    }
+
+    actionBtn.addEventListener("click", () => {
+      if (template.isRatingModal) {
+        if (selectedStars < 5) {
+          let nextIdx = Math.floor(Math.random() * RATING_NUDGES.length);
+          if (nextIdx === lastNudgeIdx && RATING_NUDGES.length > 1) {
+            nextIdx = (nextIdx + 1) % RATING_NUDGES.length;
+          }
+          lastNudgeIdx = nextIdx;
+          if (ratingNudgeEl) {
+            ratingNudgeEl.textContent = RATING_NUDGES[nextIdx];
+          }
+          if (ratingArenaEl) {
+            actionBtn.style.transform = "none";
+            const pos = pickClearDodgePosition(ratingArenaEl, actionBtn, 6, 6, 70);
+            actionBtn.style.left = `${pos.left}px`;
+            actionBtn.style.top = `${pos.top}px`;
+          }
+          return;
+        }
+
+        // 5-star submission: disable everything, show frozen thank-you for 2.5-3.5s, then dismiss
+        adEl.querySelectorAll("button").forEach((btn) => {
+          btn.disabled = true;
+        });
+        const msg = RATING_THANKYOUS[Math.floor(Math.random() * RATING_THANKYOUS.length)];
+        if (ratingThankYouEl) {
+          ratingThankYouEl.textContent = msg;
+          ratingThankYouEl.classList.remove("hidden");
+        }
+        const freezeMs = 2500 + Math.random() * 1000;
+        setTimeout(() => {
+          rootNode.remove();
+          if (onCloseCallback) onCloseCallback();
+        }, freezeMs);
+        return;
+      }
+
+      if (template.isStrictTerms || template.isIdleContinue) {
+        if (actionBtn.disabled) return;
+        rootNode.remove();
+        if (onCloseCallback) onCloseCallback();
+        showMessage(template.quip, false);
+        return;
+      }
+
+      if (template.isFakeCloseTrap) {
+        if (template.patienceCost) dropPatience(template.patienceCost);
+        spawnPopupAd(true, true);
+        showMessage(template.quip, true);
+        return;
+      }
+
+      if (template.isBatteryModal && batteryFlash) {
+        if (template.patienceCost) dropPatience(template.patienceCost);
+        batteryFlash.textContent = "Charging failed: incompatible aura";
+        showMessage(template.quip, true);
+        setTimeout(() => {
+          batteryFlash.textContent = "";
+        }, 2500);
+        return;
+      }
+
+      if (template.isSpinWheel && wheelDisc) {
+        if (wheelSpinning) return;
+        wheelSpinning = true;
+        actionBtn.disabled = true;
+        wheelSpins += 1;
+        // Wedge 4 ("Extra Pop-Up Ad") spans 270deg..360deg; +45deg aligns its center (315deg) to 0deg pointer
+        const targetDeg = wheelSpins * 1800 + 45;
+        wheelDisc.style.transform = `rotate(${targetDeg}deg)`;
+        setTimeout(() => {
+          wheelSpinning = false;
+          actionBtn.disabled = false;
+          if (template.patienceCost) dropPatience(template.patienceCost);
+          spawnPopupAd(true, true);
+          showMessage(template.quip, true);
+        }, 2200);
+        return;
+      }
+
+      if (progressFill) {
+        progressFill.style.width = "99%";
+      }
+      if (template.patienceCost) {
+        dropPatience(template.patienceCost);
+      }
+      showMessage(template.quip, true);
+    });
+
+    if (template.isRatingModal) {
+      ratingArenaEl = document.createElement("div");
+      ratingArenaEl.className = "rating-submit-arena";
+      ratingArenaEl.appendChild(actionBtn);
+      bodyEl.appendChild(ratingArenaEl);
+
+      ratingThankYouEl = document.createElement("div");
+      ratingThankYouEl.className = "rating-thankyou-banner hidden";
+      bodyEl.appendChild(ratingThankYouEl);
+    } else {
+      bodyEl.appendChild(actionBtn);
+    }
+    adEl.appendChild(titlebar);
+    adEl.appendChild(bodyEl);
+    if (isFakeClose) {
+      adEl.appendChild(closeBtn);
+    }
+
+    // Click-only dodging on the close button (NO hover dodging)
+    closeBtn.addEventListener("click", () => {
+      if (template.isMandatoryClose) {
+        showMessage("Feedback is mandatory. Please submit 5 stars.", true);
+        return;
+      }
+      if (dodgeCount < maxDodges) {
+        dodgeCount += 1;
+        closeBtn.dataset.dodges = String(dodgeCount);
+        closeBtn.classList.add("dodging");
+
+        const pos = pickClearDodgePosition(adEl, closeBtn, 8, 6, 70);
+        closeBtn.style.left = `${pos.left}px`;
+        closeBtn.style.top = `${pos.top}px`;
+        return;
+      }
+
+      rootNode.remove();
+      if (onCloseCallback) onCloseCallback();
+    });
+
+    return { rootNode, adEl };
+  }
+
+  let lastIdlePopupAt = 0;
+
+  function spawnPopupAd(forceStandard, bypassBlockingOverlay) {
+    if (appState.calmMode || appState.konamiPretty) return;
+
+    const layer = getEl("popup-ad-layer");
+    if (!layer) return;
+
+    // Do not spawn periodic pop-ups while a page-wide modal or idle-pause overlay is open
+    const hasBlockingOverlay = Boolean(
+      layer.querySelector(".page-wide-ppu, .idle-pause-ppu, .page-wide-backdrop")
+    );
+    if (hasBlockingOverlay && !bypassBlockingOverlay) return;
+
+    // Cap total active floating pop-ups at 2 max
+    const floatingCount = layer.querySelectorAll(".fake-ad:not(.page-wide-ppu):not(.idle-pause-ppu)").length;
+    if (floatingCount >= 2) return;
+
+    const allowPageWide = !forceStandard && !hasBlockingOverlay && Math.random() < 0.25;
+    const template = nextPopupTemplate(allowPageWide);
+    const { rootNode, adEl } = buildPopupElement(template);
+
+    layer.appendChild(rootNode);
+
+    if (!template.isPageWide) {
+      const adWidth = Math.round(260 + Math.random() * 80);
+      adEl.style.width = `${adWidth}px`;
+
+      const adW = adEl.offsetWidth || adWidth;
+      const adH = adEl.offsetHeight || 180;
+      const maxX = Math.max(10, window.innerWidth - adW - 10);
+      const maxY = Math.max(44, window.innerHeight - adH - 10);
+
+      let targetX = 10 + Math.random() * Math.max(1, maxX - 10);
+      let targetY = 44 + Math.random() * Math.max(1, maxY - 44);
+
+      const loginCard = document.querySelector(".login-card");
+      if (loginCard && Math.random() < 0.5) {
+        const cardRect = loginCard.getBoundingClientRect();
+        targetX = cardRect.left + Math.random() * Math.max(20, cardRect.width - adW * 0.6) - 20;
+        targetY = cardRect.top + Math.random() * Math.max(20, cardRect.height - adH * 0.6) - 10;
+      }
+
+      const clampedX = Math.max(10, Math.min(maxX, Math.round(targetX)));
+      const clampedY = Math.max(44, Math.min(maxY, Math.round(targetY)));
+      const tilt = (Math.random() * 6 - 3).toFixed(1);
+
+      adEl.style.left = `${clampedX}px`;
+      adEl.style.top = `${clampedY}px`;
+      adEl.style.transform = `rotate(${tilt}deg)`;
+    }
+  }
+
+  function scheduleNextPopup() {
+    clearTimeout(appState.timers.popupSpawn);
+    const delayMs = 40000 + Math.random() * 15000;
+    appState.timers.popupSpawn = setTimeout(() => {
+      if (!appState.calmMode && !appState.konamiPretty) {
+        spawnPopupAd(false);
+      }
+      scheduleNextPopup();
+    }, delayMs);
+  }
+
+  function scheduleInitialPopups() {
+    clearTimeout(appState.timers.popupInit1);
+    clearTimeout(appState.timers.popupInit2);
+    appState.timers.popupInit1 = setTimeout(() => {
+      spawnPopupAd(true);
+    }, 4000);
+  }
+
+  function resetIdlePopupTimer() {
+    clearTimeout(appState.timers.idlePopup);
+    appState.timers.idlePopup = setTimeout(() => {
+      if (appState.calmMode || appState.konamiPretty) {
+        resetIdlePopupTimer();
+        return;
+      }
+      const layer = getEl("popup-ad-layer");
+      if (!layer) return;
+
+      const hasBlockingOverlay = Boolean(
+        layer.querySelector(".page-wide-ppu, .idle-pause-ppu, .page-wide-backdrop")
+      );
+      if (hasBlockingOverlay || Date.now() - lastIdlePopupAt < 25000) {
+        resetIdlePopupTimer();
+        return;
+      }
+
+      lastIdlePopupAt = Date.now();
+      const { rootNode } = buildPopupElement(IDLE_PAUSE_TEMPLATE, () => {
+        lastIdlePopupAt = Date.now();
+        resetIdlePopupTimer();
+      });
+      layer.appendChild(rootNode);
+    }, 5000);
+  }
+
+  function scheduleRatingPopup(customDelayMs) {
+    clearTimeout(appState.timers.ratingPopup);
+    if (appState.ratingPopupShown) return;
+    const delayMs = typeof customDelayMs === "number" ? customDelayMs : 15000 + Math.random() * 20000;
+    appState.timers.ratingPopup = setTimeout(() => {
+      if (appState.ratingPopupShown) return;
+      const layer = getEl("popup-ad-layer");
+      const hasBlockingOverlay = Boolean(
+        layer && layer.querySelector(".page-wide-ppu, .idle-pause-ppu, .page-wide-backdrop")
+      );
+      if (appState.calmMode || appState.konamiPretty || !layer || hasBlockingOverlay) {
+        scheduleRatingPopup(4000);
+        return;
+      }
+      appState.ratingPopupShown = true;
+      const { rootNode } = buildPopupElement(RATING_MODAL_TEMPLATE);
+      layer.appendChild(rootNode);
+    }, delayMs);
+  }
+
+  // Gag: Randomized fake ad popups & hostile cookie banner
+  function initFakeAdsAndCookies() {
+    popupQueue = shuffleArray(POPUP_TEMPLATES);
+    scheduleInitialPopups();
+    scheduleNextPopup();
+    scheduleRatingPopup();
+    resetIdlePopupTimer();
+
+    ["mousemove", "keydown", "click"].forEach((evtName) => {
+      document.addEventListener(evtName, resetIdlePopupTimer, { passive: true });
     });
 
     const acceptBtn = getEl("cookie-accept-btn");
@@ -1233,6 +2019,11 @@ document.addEventListener("DOMContentLoaded", () => {
     clearTimeout(appState.timers.ruleResolve);
     clearTimeout(appState.timers.konami);
     clearTimeout(appState.timers.glitchRestore);
+    clearTimeout(appState.timers.popupSpawn);
+    clearTimeout(appState.timers.popupInit1);
+    clearTimeout(appState.timers.popupInit2);
+    clearTimeout(appState.timers.idlePopup);
+    clearTimeout(appState.timers.ratingPopup);
     clearInterval(appState.timers.slotSpin);
     clearInterval(appState.timers.loader);
     cancelAnimationFrame(appState.timers.confettiRaf);
@@ -1273,11 +2064,17 @@ document.addEventListener("DOMContentLoaded", () => {
     if (kbBox) kbBox.classList.add("hidden");
     buildMouseKeyboard();
 
-    const ad1 = getEl("ad-ram");
-    const ad2 = getEl("ad-singles");
+    const popupLayer = getEl("popup-ad-layer");
+    if (popupLayer) popupLayer.innerHTML = "";
+    lastIdlePopupAt = 0;
+    appState.ratingPopupShown = false;
+    popupQueue = shuffleArray(POPUP_TEMPLATES);
+    scheduleInitialPopups();
+    scheduleNextPopup();
+    scheduleRatingPopup();
+    resetIdlePopupTimer();
+
     const cookieBanner = getEl("cookie-banner");
-    if (ad1) ad1.classList.remove("hidden");
-    if (ad2) ad2.classList.remove("hidden");
     if (cookieBanner) cookieBanner.classList.remove("hidden");
 
     goToStage(1);

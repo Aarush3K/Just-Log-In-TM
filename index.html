@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Just Log In™ — Totally Normal Portal</title>
   <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
   <!-- Custom laggy emoji cursor (hidden in calm/konami mode) -->
   <div id="laggy-cursor" class="laggy-cursor" aria-hidden="true">🫵</div>
@@ -19,8 +21,12 @@
   <!-- Top nonsense marquee -->
   <header class="marquee-bar marquee-top" aria-label="Important Nonsense">
     <div class="marquee-track">
-      <span>YOUR DATA IS VERY SAFE (PROBABLY) &nbsp;★&nbsp; 99.9% UPTIME IN AN ALTERNATE UNIVERSE &nbsp;★&nbsp; PRESS ALT+F4 FOR DARK MODE &nbsp;★&nbsp; YOU ARE VISITOR #0000004 &nbsp;★&nbsp; DO NOT MAKE EYE CONTACT WITH THE CAPTCHA &nbsp;★&nbsp;</span>
-      <span>YOUR DATA IS VERY SAFE (PROBABLY) &nbsp;★&nbsp; 99.9% UPTIME IN AN ALTERNATE UNIVERSE &nbsp;★&nbsp; PRESS ALT+F4 FOR DARK MODE &nbsp;★&nbsp; YOU ARE VISITOR #0000004 &nbsp;★&nbsp; DO NOT MAKE EYE CONTACT WITH THE CAPTCHA &nbsp;★&nbsp;</span>
+      <span>YOUR DATA IS VERY SAFE (PROBABLY) &nbsp;★&nbsp; 99.9% UPTIME IN AN ALTERNATE UNIVERSE &nbsp;★&nbsp; PRESS
+        ALT+F4 FOR DARK MODE &nbsp;★&nbsp; YOU ARE VISITOR #0000004 &nbsp;★&nbsp; DO NOT MAKE EYE CONTACT WITH THE
+        CAPTCHA &nbsp;★&nbsp;</span>
+      <span>YOUR DATA IS VERY SAFE (PROBABLY) &nbsp;★&nbsp; 99.9% UPTIME IN AN ALTERNATE UNIVERSE &nbsp;★&nbsp; PRESS
+        ALT+F4 FOR DARK MODE &nbsp;★&nbsp; YOU ARE VISITOR #0000004 &nbsp;★&nbsp; DO NOT MAKE EYE CONTACT WITH THE
+        CAPTCHA &nbsp;★&nbsp;</span>
     </div>
   </header>
 
@@ -70,14 +76,8 @@
           <label for="username-input" id="username-label" class="font-impact">
             TOTALLY NORMAL USERNAME BOX:
           </label>
-          <input
-            id="username-input"
-            type="text"
-            class="chaos-input font-pixel"
-            placeholder="Enter your password"
-            autocomplete="off"
-            spellcheck="false"
-          >
+          <input id="username-input" type="text" class="chaos-input font-pixel" placeholder="Enter your password"
+            autocomplete="off" spellcheck="false">
           <div class="helper-row">
             <span id="username-visual-note" class="tiny-whisper font-times">
               Display encrypted with Ancient Reversal™. Real value safely hoarded.
@@ -113,13 +113,8 @@
 
         <div class="password-display-wrap">
           <label for="password-readonly" class="font-papyrus">Crafted Password:</label>
-          <input
-            id="password-readonly"
-            type="text"
-            class="chaos-input font-pixel"
-            readonly
-            placeholder="Spin characters below..."
-          >
+          <input id="password-readonly" type="text" class="chaos-input font-pixel" readonly
+            placeholder="Spin characters below...">
           <button id="password-clear-btn" type="button" class="mini-btn font-times">Wipe Tears (Clear)</button>
         </div>
 
@@ -195,7 +190,8 @@
       <div id="stage-5" class="stage hidden">
         <h2 class="stage-heading font-impact">Step 5: Anti-Gravity Age Verification</h2>
         <p class="stage-hint font-times">
-          Drag the slider to prove you are <strong>18+ years old</strong>. Note: Physics are inverted in this jurisdiction.
+          Drag the slider to prove you are <strong>18+ years old</strong>. Note: Physics are inverted in this
+          jurisdiction.
         </p>
 
         <div class="age-readout-box">
@@ -204,7 +200,8 @@
           <span id="age-verdict" class="font-comic">(Too young. Go away.)</span>
         </div>
 
-        <div id="reverse-slider-track" class="reverse-slider-track" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="5" tabindex="0">
+        <div id="reverse-slider-track" class="reverse-slider-track" role="slider" aria-valuemin="0" aria-valuemax="100"
+          aria-valuenow="5" tabindex="0">
           <div id="reverse-slider-fill" class="reverse-slider-fill"></div>
           <div id="reverse-slider-thumb" class="reverse-slider-thumb">👶</div>
         </div>
@@ -252,34 +249,8 @@
       </div>
     </section>
 
-    <!-- Fake Ad Popups (non-blocking, closable) -->
-    <aside id="ad-ram" class="fake-ad fake-ad-1" aria-label="Fake Advertisement">
-      <div class="ad-titlebar font-pixel">
-        <span>FREE_RAM_2026.EXE</span>
-        <button type="button" class="ad-close-btn" data-ad="ad-ram" aria-label="Close ad">X</button>
-      </div>
-      <div class="ad-body font-comic">
-        <strong>⚡ DOWNLOAD 64GB RAM NOW!</strong>
-        <p>Your browser looks thirsty. Click to hydrate your CPU.</p>
-        <button type="button" class="ad-action-btn font-impact" data-quip="Nice try. We downloaded 0KB of regret instead.">
-          DOWNLOAD (FREE)
-        </button>
-      </div>
-    </aside>
-
-    <aside id="ad-singles" class="fake-ad fake-ad-2" aria-label="Fake Advertisement">
-      <div class="ad-titlebar font-pixel">
-        <span>CSS_WARNING.DLL</span>
-        <button type="button" class="ad-close-btn" data-ad="ad-singles" aria-label="Close ad">X</button>
-      </div>
-      <div class="ad-body font-papyrus">
-        <strong>🔥 HOT &lt;DIV&gt;S IN YOUR AREA</strong>
-        <p>Unstyled elements want to overlap with YOU tonight!</p>
-        <button type="button" class="ad-action-btn font-times" data-quip="Every z-index in a 5-mile radius just increased by 9000.">
-          MEET DIVS
-        </button>
-      </div>
-    </aside>
+    <!-- Dynamic Fake Ad Popups & Page-Wide Modals -->
+    <div id="popup-ad-layer" class="popup-ad-layer" aria-live="polite"></div>
 
     <!-- Sarcastic Live Support Bot Widget -->
     <aside id="support-bot" class="support-bot" aria-label="Unhelpful Support Chat">
@@ -300,7 +271,8 @@
   <!-- Bottom Fake Cookie Banner -->
   <div id="cookie-banner" class="cookie-banner" role="dialog" aria-label="Cookie consent">
     <div class="cookie-text font-times">
-      🍪 <strong>We disrespect your privacy.</strong> This site stores 4,294,967,295 purely emotional cookies in your aura.
+      🍪 <strong>We disrespect your privacy.</strong> This site stores 4,294,967,295 purely emotional cookies in your
+      aura.
     </div>
     <div class="cookie-actions">
       <button id="cookie-accept-btn" type="button" class="cookie-accept-btn font-times">
@@ -324,11 +296,14 @@
   <!-- Bottom Marquee -->
   <footer class="marquee-bar marquee-bottom">
     <div class="marquee-track">
-      <span>BUILT FOR UXPECTED DISASTER &nbsp;•&nbsp; NO FRAMEWORKS WERE HARMED &nbsp;•&nbsp; TRY THE KONAMI CODE (↑↑↓↓←→←→BA) &nbsp;•&nbsp; PRESS ALT+C FOR EMERGENCY CALM MODE &nbsp;•&nbsp;</span>
-      <span>BUILT FOR UXPECTED DISASTER &nbsp;•&nbsp; NO FRAMEWORKS WERE HARMED &nbsp;•&nbsp; TRY THE KONAMI CODE (↑↑↓↓←→←→BA) &nbsp;•&nbsp; PRESS ALT+C FOR EMERGENCY CALM MODE &nbsp;•&nbsp;</span>
+      <span>BUILT FOR UXPECTED DISASTER &nbsp;•&nbsp; NO FRAMEWORKS WERE HARMED &nbsp;•&nbsp; TRY THE KONAMI CODE
+        (↑↑↓↓←→←→BA) &nbsp;•&nbsp; PRESS ALT+C FOR EMERGENCY CALM MODE &nbsp;•&nbsp;</span>
+      <span>BUILT FOR UXPECTED DISASTER &nbsp;•&nbsp; NO FRAMEWORKS WERE HARMED &nbsp;•&nbsp; TRY THE KONAMI CODE
+        (↑↑↓↓←→←→BA) &nbsp;•&nbsp; PRESS ALT+C FOR EMERGENCY CALM MODE &nbsp;•&nbsp;</span>
     </div>
   </footer>
 
   <script src="script.js"></script>
 </body>
+
 </html>

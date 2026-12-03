@@ -857,45 +857,88 @@ body::before {
    Fake Ads & Unhelpful Support Widget
    ========================================================================== */
 
+.popup-ad-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 450;
+}
+
 .fake-ad {
-  width: 225px;
+  position: fixed;
+  width: 290px;
+  max-width: calc(100vw - 20px);
   background: #c0c0c0;
   border: 4px outset #ffffff;
   box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.85);
-  z-index: 50;
-}
-
-.fake-ad-1 {
-  position: fixed;
-  left: 16px;
-  top: 76px;
-  transform: rotate(-2.5deg);
-}
-
-.fake-ad-2 {
-  position: fixed;
-  right: 16px;
-  top: 120px;
-  transform: rotate(2.8deg);
+  z-index: 460;
+  pointer-events: auto;
 }
 
 .ad-titlebar {
   background: #000080;
   color: #fff;
-  padding: 4px 7px;
+  padding: 4px 6px;
   font-size: 11px;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 6px;
+}
+
+.ad-titlebar.close-left {
+  flex-direction: row-reverse;
+}
+
+.ad-titlebar-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ad-close-btn {
-  background: #c0c0c0;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  background: #dcdcdc;
   color: #000;
   border: 2px outset #fff;
+  font-family: "Tahoma", "MS Sans Serif", sans-serif;
+  font-size: 15px;
+  line-height: 1;
   font-weight: bold;
-  cursor: pointer;
-  padding: 0 5px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 1px 1px 0 #000;
+}
+
+.ad-close-btn.dodging {
+  position: absolute;
+  bottom: auto;
+  right: auto;
+  z-index: 15;
+  box-shadow: 2px 2px 0 #000;
+}
+
+.fake-close-ppu {
+  padding-bottom: 26px;
+}
+
+.fake-close-ppu .ad-close-btn {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  opacity: 0.78;
+  z-index: 15;
+}
+
+.fake-close-ppu .ad-close-btn.dodging {
+  bottom: auto;
+  opacity: 1;
 }
 
 .ad-body {
@@ -914,7 +957,326 @@ body::before {
   background: var(--neon-lime);
   color: var(--neon-pink);
   border: 3px outset #fff;
-  cursor: pointer;
+  font-weight: bold;
+}
+
+.ad-action-btn:disabled {
+  background: #9ca3af;
+  color: #4b5563;
+  border-color: #cbd5e1;
+  opacity: 0.72;
+}
+
+.fake-close-ppu .ad-action-btn {
+  background: #ff0033;
+  color: #ffffff;
+  border: 3px outset #ffff00;
+  font-size: 14px;
+  letter-spacing: 0.5px;
+}
+
+.ad-fake-progress {
+  margin-top: 8px;
+  height: 14px;
+  background: #fff;
+  border: 2px inset #808080;
+  overflow: hidden;
+}
+
+.ad-fake-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: repeating-linear-gradient(
+    90deg,
+    #000080 0px,
+    #000080 10px,
+    #00ffff 10px,
+    #00ffff 20px
+  );
+  transition: width 0.25s linear;
+}
+
+.page-wide-backdrop {
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    45deg,
+    rgba(107, 0, 182, 0.58),
+    rgba(107, 0, 182, 0.58) 18px,
+    rgba(0, 0, 0, 0.72) 18px,
+    rgba(0, 0, 0, 0.72) 36px
+  );
+  z-index: 750;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  pointer-events: auto;
+}
+
+.fake-ad.page-wide-ppu {
+  position: relative;
+  width: min(88vw, 900px);
+  max-width: 90vw;
+  max-height: 85vh;
+  overflow-y: auto;
+  border: 6px ridge var(--neon-yellow);
+  box-shadow: 0 0 0 6px var(--neon-pink), 14px 14px 0 #000;
+  z-index: 760;
+  transform: none;
+}
+
+.page-wide-ppu .ad-titlebar {
+  padding: 8px 12px;
+  font-size: 14px;
+  background: linear-gradient(90deg, #000080, #800080);
+}
+
+.page-wide-ppu .ad-body {
+  padding: 20px;
+  font-size: 16px;
+}
+
+.rating-stars-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 10px;
+  justify-content: center;
+  align-items: center;
+  margin: 18px 0 12px;
+}
+
+.rating-star-btn {
+  min-width: 58px;
+  min-height: 46px;
+  padding: 8px 14px;
+  font-size: 18px;
+  background: #e2e8f0;
+  color: #110033;
+  border: 3px outset #fff;
+  font-weight: bold;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.rating-star-btn:nth-child(1) {
+  transform: rotate(-7deg) translateY(3px);
+  font-size: 16px;
+}
+
+.rating-star-btn:nth-child(2) {
+  transform: rotate(5deg) translateY(-4px);
+  font-size: 20px;
+}
+
+.rating-star-btn:nth-child(3) {
+  transform: rotate(-4deg) translateY(2px);
+  font-size: 15px;
+}
+
+.rating-star-btn:nth-child(4) {
+  transform: rotate(8deg) translateY(-2px);
+  font-size: 21px;
+}
+
+.rating-star-btn:nth-child(5) {
+  transform: rotate(-5deg) scale(1.08);
+  font-size: 22px;
+}
+
+.rating-star-btn:hover {
+  background: var(--neon-pink);
+  color: var(--neon-lime);
+}
+
+.rating-star-btn.selected {
+  background: var(--neon-yellow);
+  color: #b91c1c;
+  border-color: #ff00cc;
+  box-shadow: 3px 3px 0 #000;
+}
+
+.rating-status {
+  text-align: center;
+  font-weight: bold;
+  font-size: 14px;
+  color: #000080;
+  min-height: 20px;
+  margin-bottom: 6px;
+}
+
+.rating-nudge {
+  text-align: center;
+  font-weight: bold;
+  font-size: 15px;
+  color: #b91c1c;
+  background: #fef08a;
+  border: 2px dashed #dc2626;
+  padding: 6px 10px;
+  min-height: 28px;
+  margin: 8px 0;
+}
+
+.rating-submit-arena {
+  position: relative;
+  width: 100%;
+  height: 115px;
+  border: 2px inset #808080;
+  background: #d4d0c8;
+  margin-top: 10px;
+  overflow: hidden;
+}
+
+.rating-submit-btn {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: auto;
+  min-width: 160px;
+  padding: 10px 18px;
+  white-space: nowrap;
+}
+
+.rating-thankyou-banner {
+  margin-top: 12px;
+  padding: 14px;
+  background: #000080;
+  color: var(--neon-lime);
+  border: 4px ridge var(--neon-yellow);
+  font-size: 17px;
+  font-weight: bold;
+  text-align: center;
+}
+
+.ad-close-btn.disabled-close {
+  opacity: 0.45;
+  color: #666;
+}
+
+.terms-scroll-box {
+  max-height: 190px;
+  overflow-y: auto;
+  background: #fff;
+  border: 2px inset #808080;
+  padding: 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 12px 0;
+}
+
+.terms-scroll-ppu .terms-scroll-box {
+  height: 48px;
+  max-height: 48px;
+  overflow-y: auto;
+  margin: 10px 0;
+  padding: 6px 8px;
+  font-size: 11px;
+}
+
+.cursor-battery-ppu {
+  background: #0000aa;
+  border-color: #ffffff;
+}
+
+.cursor-battery-ppu .ad-titlebar {
+  background: #ffffff;
+  color: #0000aa;
+}
+
+.cursor-battery-ppu .ad-body {
+  color: #ffffff;
+}
+
+.cursor-battery-ppu .battery-bar {
+  height: 16px;
+  background: #000044;
+  border: 2px inset #ffffff;
+  margin: 8px 0;
+  padding: 2px;
+}
+
+.cursor-battery-ppu .battery-fill {
+  height: 100%;
+  width: 8%;
+  background: #ff3333;
+}
+
+.cursor-battery-ppu .battery-flash {
+  font-size: 11px;
+  color: #ffff00;
+  min-height: 16px;
+  margin-bottom: 6px;
+  font-weight: bold;
+}
+
+.spin-wheel-wrap {
+  position: relative;
+  width: 230px;
+  height: 230px;
+  margin: 14px auto;
+}
+
+.spin-wheel-pointer {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 22px;
+  color: #ff0033;
+  text-shadow: 1px 1px 0 #000;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.spin-wheel-disc {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 5px solid #000;
+  box-shadow: 0 0 0 4px var(--neon-yellow), 6px 6px 0 #000;
+  background: conic-gradient(
+    #39ff14 0deg 90deg,
+    #00ffff 90deg 180deg,
+    #ffff00 180deg 270deg,
+    #ff00cc 270deg 360deg
+  );
+  position: relative;
+  transition: transform 2.2s cubic-bezier(0.12, 0.85, 0.18, 1);
+}
+
+.wheel-label {
+  position: absolute;
+  width: 88px;
+  font-size: 10px;
+  font-weight: bold;
+  color: #000;
+  text-align: center;
+  line-height: 1.15;
+  pointer-events: none;
+}
+
+.wheel-label-1 {
+  top: 42px;
+  right: 18px;
+  transform: rotate(45deg);
+}
+
+.wheel-label-2 {
+  bottom: 42px;
+  right: 18px;
+  transform: rotate(135deg);
+}
+
+.wheel-label-3 {
+  bottom: 42px;
+  left: 18px;
+  transform: rotate(225deg);
+}
+
+.wheel-label-4 {
+  top: 42px;
+  left: 18px;
+  transform: rotate(315deg);
 }
 
 .support-bot {
@@ -1136,9 +1498,11 @@ body.konami-pretty::before {
 }
 
 body.calm-mode .laggy-cursor,
+body.calm-mode .popup-ad-layer,
 body.calm-mode .fake-ad,
 body.calm-mode .marquee-bar,
 body.konami-pretty .laggy-cursor,
+body.konami-pretty .popup-ad-layer,
 body.konami-pretty .fake-ad,
 body.konami-pretty .marquee-bar {
   display: none !important;
@@ -1238,14 +1602,6 @@ body.konami-pretty .cookie-reject-btn {
    ========================================================================== */
 
 @media (max-width: 1080px) {
-  .fake-ad-1,
-  .fake-ad-2 {
-    position: static;
-    margin-top: 16px;
-    width: 100%;
-    max-width: 320px;
-  }
-
   .support-bot {
     bottom: 112px;
   }
