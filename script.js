@@ -556,7 +556,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!btn) return;
 
     btn.addEventListener("mouseenter", () => {
-      dodgeSubmitButton();
+      if (appState.calmMode || appState.konamiPretty) {
+        dodgeSubmitButton();
+      }
     });
 
     btn.addEventListener("click", () => {
@@ -875,9 +877,44 @@ document.addEventListener("DOMContentLoaded", () => {
     const cursorEl = getEl("laggy-cursor");
     if (!cursorEl) return;
 
+    let wasInsideRunawayBtn = false;
+
     window.addEventListener("mousemove", (event) => {
       appState.cursorQueue.push({ x: event.clientX, y: event.clientY, t: performance.now() });
     });
+
+    // Route real pointer clicks through the delayed emoji's coordinates in chaos mode
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (appState.calmMode || appState.konamiPretty) return;
+        if (!event.isTrusted || event.detail === 0) return;
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+
+        const prevVisibility = cursorEl.style.visibility;
+        cursorEl.style.visibility = "hidden";
+        const target = document.elementFromPoint(appState.cursorPos.x, appState.cursorPos.y);
+        cursorEl.style.visibility = prevVisibility;
+
+        if (target) {
+          if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") {
+            target.focus();
+          }
+          target.dispatchEvent(
+            new MouseEvent("click", {
+              bubbles: true,
+              cancelable: true,
+              view: window,
+              clientX: appState.cursorPos.x,
+              clientY: appState.cursorPos.y
+            })
+          );
+        }
+      },
+      true
+    );
 
     function updateCursor() {
       if (!appState.calmMode && !appState.konamiPretty && appState.cursorQueue.length > 0) {
@@ -892,6 +929,24 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         cursorEl.style.left = `${appState.cursorPos.x}px`;
         cursorEl.style.top = `${appState.cursorPos.y}px`;
+
+        if (appState.currentStage === 3 && appState.dodges < 5) {
+          const runawayBtn = getEl("runaway-submit-btn");
+          if (runawayBtn) {
+            const rect = runawayBtn.getBoundingClientRect();
+            const isInside =
+              appState.cursorPos.x >= rect.left &&
+              appState.cursorPos.x <= rect.right &&
+              appState.cursorPos.y >= rect.top &&
+              appState.cursorPos.y <= rect.bottom;
+            if (isInside && !wasInsideRunawayBtn) {
+              dodgeSubmitButton();
+            }
+            wasInsideRunawayBtn = isInside;
+          }
+        } else {
+          wasInsideRunawayBtn = false;
+        }
       }
       appState.timers.cursorRaf = requestAnimationFrame(updateCursor);
     }

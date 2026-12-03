@@ -23,7 +23,11 @@ body {
   color: #110033;
   overflow-x: hidden;
   position: relative;
-  cursor: crosshair;
+  cursor: none !important;
+}
+
+body * {
+  cursor: none !important;
 }
 
 /* Tiled 90s GIF-style background with slow, safe hue-rotation (< 0.1Hz) */
@@ -1042,8 +1046,62 @@ body.extra-worse .stage {
 
 body.calm-mode,
 body.konami-pretty {
-  cursor: auto;
+  cursor: auto !important;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+body.calm-mode *,
+body.konami-pretty * {
+  cursor: auto !important;
+}
+
+body.calm-mode input[type="text"],
+body.calm-mode input[type="password"],
+body.calm-mode input:not([type]),
+body.calm-mode textarea,
+body.konami-pretty input[type="text"],
+body.konami-pretty input[type="password"],
+body.konami-pretty input:not([type]),
+body.konami-pretty textarea {
+  cursor: text !important;
+}
+
+body.calm-mode button,
+body.calm-mode a,
+body.calm-mode [role="button"],
+body.calm-mode input[type="checkbox"],
+body.calm-mode input[type="radio"],
+body.calm-mode input[type="button"],
+body.calm-mode input[type="submit"],
+body.calm-mode .chaos-btn,
+body.calm-mode .chaos-link,
+body.calm-mode .captcha-tile,
+body.calm-mode .ad-close-btn,
+body.calm-mode .cookie-accept-btn,
+body.calm-mode .cookie-reject-btn,
+body.calm-mode .floating-calm-btn,
+body.calm-mode .fake-context-menu li,
+body.konami-pretty button,
+body.konami-pretty a,
+body.konami-pretty [role="button"],
+body.konami-pretty input[type="checkbox"],
+body.konami-pretty input[type="radio"],
+body.konami-pretty input[type="button"],
+body.konami-pretty input[type="submit"],
+body.konami-pretty .chaos-btn,
+body.konami-pretty .chaos-link,
+body.konami-pretty .captcha-tile,
+body.konami-pretty .ad-close-btn,
+body.konami-pretty .cookie-accept-btn,
+body.konami-pretty .cookie-reject-btn,
+body.konami-pretty .floating-calm-btn,
+body.konami-pretty .fake-context-menu li {
+  cursor: pointer !important;
+}
+
+body.calm-mode .reverse-slider-track,
+body.konami-pretty .reverse-slider-track {
+  cursor: ew-resize !important;
 }
 
 body.calm-mode::before {
