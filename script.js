@@ -1907,6 +1907,88 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let lastIdlePopupAt = 0;
 
+  function pickNonOverlappingPopupPosition(adEl, layer, adW, adH, preferredSide) {
+    const existingRects = Array.from(
+      layer.querySelectorAll(".fake-ad:not(.page-wide-ppu):not(.idle-pause-ppu)")
+    )
+      .filter((el) => el !== adEl)
+      .map((el) => el.getBoundingClientRect());
+
+    const maxX = Math.max(10, window.innerWidth - adW - 10);
+    const maxY = Math.max(44, window.innerHeight - adH - 10);
+    const buffer = 12;
+
+    const isFree = (x, y) => {
+      const left = x - buffer;
+      const right = x + adW + buffer;
+      const top = y - buffer;
+      const bottom = y + adH + buffer;
+      return existingRects.every(
+        (r) => right <= r.left || left >= r.right || bottom <= r.top || top >= r.bottom
+      );
+    };
+
+    const loginCard = document.querySelector(".login-card");
+    const cardRect = loginCard ? loginCard.getBoundingClientRect() : null;
+
+    const sampleSide = (side, attempts) => {
+      for (let i = 0; i < attempts; i += 1) {
+        let minX = 10;
+        let rangeMaxX = maxX;
+        if (side === "left" && cardRect) {
+          rangeMaxX = Math.max(10, cardRect.left - adW - 14);
+        } else if (side === "right" && cardRect) {
+          minX = Math.min(maxX, cardRect.right + 14);
+        }
+        const x = Math.round(minX + Math.random() * Math.max(1, rangeMaxX - minX));
+        const y = Math.round(48 + Math.random() * Math.max(1, maxY - 48));
+        if (isFree(x, y)) return { x, y };
+      }
+      return null;
+    };
+
+    if (preferredSide) {
+      const primary = sampleSide(preferredSide, 25);
+      if (primary) return primary;
+      const otherSide = preferredSide === "left" ? "right" : "left";
+      const secondary = sampleSide(otherSide, 20);
+      if (secondary) return secondary;
+    }
+
+    // Open-space random search (top/bottom/anywhere in viewport)
+    for (let i = 0; i < 35; i += 1) {
+      const x = Math.round(10 + Math.random() * Math.max(1, maxX - 10));
+      const y = Math.round(44 + Math.random() * Math.max(1, maxY - 44));
+      if (isFree(x, y)) return { x, y };
+    }
+
+    // Deterministic grid scan fallback; pick first free or least-overlapping spot
+    let bestSpot = { x: 10, y: 44 };
+    let bestOverlapArea = Infinity;
+    const cols = 8;
+    const rows = 6;
+    for (let r = 0; r < rows; r += 1) {
+      for (let c = 0; c < cols; c += 1) {
+        const x = Math.round(10 + ((maxX - 10) * c) / Math.max(1, cols - 1));
+        const y = Math.round(44 + ((maxY - 44) * r) / Math.max(1, rows - 1));
+        if (isFree(x, y)) return { x, y };
+
+        let overlapArea = 0;
+        existingRects.forEach((rect) => {
+          const ox = Math.max(0, Math.min(x + adW + buffer, rect.right) - Math.max(x - buffer, rect.left));
+          const oy = Math.max(0, Math.min(y + adH + buffer, rect.bottom) - Math.max(y - buffer, rect.top));
+          overlapArea += ox * oy;
+        });
+        if (overlapArea < bestOverlapArea) {
+          bestOverlapArea = overlapArea;
+          bestSpot = { x, y };
+        }
+      }
+    }
+
+    return bestSpot;
+  }
+
   function spawnPopupAd(forceStandard, bypassBlockingOverlay, preferredSide) {
     if (appState.calmMode || appState.konamiPretty) return;
 
@@ -1919,9 +2001,9 @@ document.addEventListener("DOMContentLoaded", () => {
     );
     if (hasBlockingOverlay && !bypassBlockingOverlay) return;
 
-    // Cap total active floating pop-ups at 2 max
+    // Cap total active floating pop-ups at 8 max so carried-over + 2 new stage ads fit
     const floatingCount = layer.querySelectorAll(".fake-ad:not(.page-wide-ppu):not(.idle-pause-ppu)").length;
-    if (floatingCount >= 2) return;
+    if (floatingCount >= 8) return;
 
     const allowPageWide = !forceStandard && !hasBlockingOverlay && Math.random() < 0.25;
     const template = nextPopupTemplate(allowPageWide);
@@ -1935,35 +2017,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const adW = adEl.offsetWidth || adWidth;
       const adH = adEl.offsetHeight || 180;
-      const maxX = Math.max(10, window.innerWidth - adW - 10);
-      const maxY = Math.max(44, window.innerHeight - adH - 10);
-
-      let targetX = 10 + Math.random() * Math.max(1, maxX - 10);
-      let targetY = 44 + Math.random() * Math.max(1, maxY - 44);
-
-      const loginCard = document.querySelector(".login-card");
-      if (preferredSide === "left") {
-        const cardLeft = loginCard ? loginCard.getBoundingClientRect().left : window.innerWidth * 0.28;
-        const sideMaxX = Math.max(10, cardLeft - adW - 14);
-        targetX = 10 + Math.random() * Math.max(1, sideMaxX - 10);
-        targetY = 54 + Math.random() * Math.max(1, maxY - 90);
-      } else if (preferredSide === "right") {
-        const cardRight = loginCard ? loginCard.getBoundingClientRect().right : window.innerWidth * 0.72;
-        const sideMinX = Math.min(maxX, cardRight + 14);
-        targetX = sideMinX + Math.random() * Math.max(1, maxX - sideMinX);
-        targetY = 54 + Math.random() * Math.max(1, maxY - 90);
-      } else if (loginCard && Math.random() < 0.5) {
-        const cardRect = loginCard.getBoundingClientRect();
-        targetX = cardRect.left + Math.random() * Math.max(20, cardRect.width - adW * 0.6) - 20;
-        targetY = cardRect.top + Math.random() * Math.max(20, cardRect.height - adH * 0.6) - 10;
-      }
-
-      const clampedX = Math.max(10, Math.min(maxX, Math.round(targetX)));
-      const clampedY = Math.max(44, Math.min(maxY, Math.round(targetY)));
+      const pos = pickNonOverlappingPopupPosition(adEl, layer, adW, adH, preferredSide);
       const tilt = (Math.random() * 6 - 3).toFixed(1);
 
-      adEl.style.left = `${clampedX}px`;
-      adEl.style.top = `${clampedY}px`;
+      adEl.style.left = `${pos.x}px`;
+      adEl.style.top = `${pos.y}px`;
       adEl.style.transform = `rotate(${tilt}deg)`;
     }
   }
@@ -1973,20 +2031,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const layer = getEl("popup-ad-layer");
     if (!layer) return;
 
-    const floatingAds = Array.from(
-      layer.querySelectorAll(".fake-ad:not(.page-wide-ppu):not(.idle-pause-ppu)")
-    );
-    if (floatingAds.length >= 2) return;
-
-    if (floatingAds.length === 0) {
-      spawnPopupAd(true, false, "left");
-      spawnPopupAd(true, false, "right");
-      return;
-    }
-
-    const existingRect = floatingAds[0].getBoundingClientRect();
-    const isOnLeft = existingRect.left + existingRect.width / 2 < window.innerWidth / 2;
-    spawnPopupAd(true, false, isOnLeft ? "right" : "left");
+    spawnPopupAd(true, false, "left");
+    spawnPopupAd(true, false, "right");
   }
 
   function scheduleNextPopup() {

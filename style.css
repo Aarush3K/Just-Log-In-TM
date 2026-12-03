@@ -414,6 +414,12 @@ body::before {
   background: #ffffaa;
   color: #0000ff;
   transform: rotate(0.6deg);
+  text-transform: none;
+}
+
+#username-input.font-pixel,
+.chaos-input.font-pixel {
+  text-transform: none;
 }
 
 .chaos-input::placeholder {
