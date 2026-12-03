@@ -953,7 +953,7 @@ document.addEventListener("DOMContentLoaded", () => {
     appState.timers.cursorRaf = requestAnimationFrame(updateCursor);
   }
 
-  // Gag: Uniform 450 ms spinning-loader delay on every button & clickable control in chaos mode
+  // Gag: Uniform 480 ms spinning-loader delay on every button & clickable control in chaos mode
   function initButtonSpinnerDelay() {
     document.addEventListener(
       "click",
@@ -1022,7 +1022,7 @@ document.addEventListener("DOMContentLoaded", () => {
               clientY: event.clientY
             })
           );
-        }, 450);
+        }, 480);
       },
       true
     );
