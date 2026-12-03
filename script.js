@@ -48,6 +48,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // Laggy cursor trail buffer & active timer handles
     cursorQueue: [],
     cursorPos: { x: -100, y: -100 },
+    realCursorPos: { x: -100, y: -100 },
     titleIndex: 0,
     supportIndex: 0,
     timers: {
@@ -886,6 +887,8 @@ document.addEventListener("DOMContentLoaded", () => {
     let wasInsideRunawayBtn = false;
 
     window.addEventListener("mousemove", (event) => {
+      appState.realCursorPos.x = event.clientX;
+      appState.realCursorPos.y = event.clientY;
       appState.cursorQueue.push({ x: event.clientX, y: event.clientY, t: performance.now() });
     });
 
@@ -1457,6 +1460,66 @@ document.addEventListener("DOMContentLoaded", () => {
     return popupQueue.shift();
   }
 
+  function pickClearDodgePosition(containerEl, btnEl, padX, padY, minBufferPx = 70) {
+    const containerRect = containerEl.getBoundingClientRect();
+    const btnW = btnEl.offsetWidth || 24;
+    const btnH = btnEl.offsetHeight || 24;
+    const minL = padX;
+    const maxL = Math.max(padX, containerEl.clientWidth - btnW - padX);
+    const minT = padY;
+    const maxT = Math.max(padY, containerEl.clientHeight - btnH - padY);
+
+    const pointsToAvoid = [appState.cursorPos, appState.realCursorPos].filter(
+      (pt) => pt && pt.x >= 0 && pt.y >= 0
+    );
+
+    const isClear = (candL, candT) => {
+      if (pointsToAvoid.length === 0) return true;
+      const left = containerRect.left + candL;
+      const right = left + btnW;
+      const top = containerRect.top + candT;
+      const bottom = top + btnH;
+
+      return pointsToAvoid.every((pt) => {
+        const dx = pt.x < left ? left - pt.x : pt.x > right ? pt.x - right : 0;
+        const dy = pt.y < top ? top - pt.y : pt.y > bottom ? pt.y - bottom : 0;
+        return Math.max(dx, dy) >= minBufferPx;
+      });
+    };
+
+    for (let attempt = 0; attempt < 25; attempt += 1) {
+      const candL = minL + Math.random() * (maxL - minL);
+      const candT = minT + Math.random() * (maxT - minT);
+      if (isClear(candL, candT)) {
+        return { left: Math.round(candL), top: Math.round(candT) };
+      }
+    }
+
+    // Deterministic fallback: snap to the corner farthest from current cursor coordinates
+    const corners = [
+      { left: minL, top: minT },
+      { left: maxL, top: minT },
+      { left: minL, top: maxT },
+      { left: maxL, top: maxT }
+    ];
+    let bestCorner = corners[0];
+    let bestScore = -1;
+    corners.forEach((corner) => {
+      const cx = containerRect.left + corner.left + btnW / 2;
+      const cy = containerRect.top + corner.top + btnH / 2;
+      const minDist =
+        pointsToAvoid.length === 0
+          ? 0
+          : Math.min(...pointsToAvoid.map((pt) => Math.hypot(cx - pt.x, cy - pt.y)));
+      if (minDist > bestScore) {
+        bestScore = minDist;
+        bestCorner = corner;
+      }
+    });
+
+    return { left: Math.round(bestCorner.left), top: Math.round(bestCorner.top) };
+  }
+
   function buildPopupElement(template, onCloseCallback) {
     const adEl = document.createElement("aside");
     const extraClasses = [
@@ -1656,11 +1719,10 @@ document.addEventListener("DOMContentLoaded", () => {
             ratingNudgeEl.textContent = RATING_NUDGES[nextIdx];
           }
           if (ratingArenaEl) {
-            const maxL = Math.max(6, ratingArenaEl.clientWidth - actionBtn.offsetWidth - 6);
-            const maxT = Math.max(6, ratingArenaEl.clientHeight - actionBtn.offsetHeight - 6);
             actionBtn.style.transform = "none";
-            actionBtn.style.left = `${Math.round(6 + Math.random() * (maxL - 6))}px`;
-            actionBtn.style.top = `${Math.round(6 + Math.random() * (maxT - 6))}px`;
+            const pos = pickClearDodgePosition(ratingArenaEl, actionBtn, 6, 6, 70);
+            actionBtn.style.left = `${pos.left}px`;
+            actionBtn.style.top = `${pos.top}px`;
           }
           return;
         }
@@ -1763,15 +1825,9 @@ document.addEventListener("DOMContentLoaded", () => {
         closeBtn.dataset.dodges = String(dodgeCount);
         closeBtn.classList.add("dodging");
 
-        const btnW = closeBtn.offsetWidth || 24;
-        const btnH = closeBtn.offsetHeight || 24;
-        const maxLeft = Math.max(8, adEl.clientWidth - btnW - 8);
-        const maxTop = Math.max(6, adEl.clientHeight - btnH - 6);
-        const nextLeft = Math.round(8 + Math.random() * (maxLeft - 8));
-        const nextTop = Math.round(6 + Math.random() * (maxTop - 6));
-
-        closeBtn.style.left = `${nextLeft}px`;
-        closeBtn.style.top = `${nextTop}px`;
+        const pos = pickClearDodgePosition(adEl, closeBtn, 8, 6, 70);
+        closeBtn.style.left = `${pos.left}px`;
+        closeBtn.style.top = `${pos.top}px`;
         return;
       }
 
