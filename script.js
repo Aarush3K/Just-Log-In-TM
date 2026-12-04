@@ -277,6 +277,18 @@ document.addEventListener("DOMContentLoaded", () => {
     if (stageNum === 5) onEnterStage5();
     if (stageNum === 6) onEnterStage6();
 
+    const cheatWrap = getEl("kb-cheat-drawer-wrap");
+    if (cheatWrap) {
+      cheatWrap.classList.toggle("hidden", stageNum !== 1);
+      if (stageNum !== 1) {
+        cheatWrap.classList.remove("open");
+        const cheatTab = getEl("kb-cheat-tab");
+        const cheatDrawer = getEl("kb-cheat-drawer");
+        if (cheatTab) cheatTab.setAttribute("aria-expanded", "false");
+        if (cheatDrawer) cheatDrawer.setAttribute("aria-hidden", "true");
+      }
+    }
+
     ensureStageSidePopups();
   }
 
@@ -352,6 +364,27 @@ document.addEventListener("DOMContentLoaded", () => {
     renderUsernameRules();
   }
 
+  function renderKbCheatDrawer() {
+    const grid = getEl("kb-cheat-grid");
+    const container = getEl("mouse-kb-keys");
+    if (!grid || !container) return;
+
+    grid.innerHTML = "";
+    container.querySelectorAll(".kb-key").forEach((btn) => {
+      const displayed = btn.textContent || "";
+      const base = btn.dataset.baseChar || displayed;
+      const isAlpha = /^[a-z]$/i.test(base);
+      const output = isAlpha
+        ? `${base.toLowerCase()} / ${base.toUpperCase()}`
+        : base;
+
+      const item = document.createElement("div");
+      item.className = "kb-cheat-item";
+      item.textContent = `${displayed} → ${output}`;
+      grid.appendChild(item);
+    });
+  }
+
   function updateMouseKeyboardLabels() {
     const container = getEl("mouse-kb-keys");
     if (!container) return;
@@ -361,6 +394,7 @@ document.addEventListener("DOMContentLoaded", () => {
         btn.textContent = appState.kbShift ? base.toUpperCase() : base.toLowerCase();
       }
     });
+    renderKbCheatDrawer();
   }
 
   function buildMouseKeyboard() {
@@ -384,6 +418,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       container.appendChild(btn);
     });
+    renderKbCheatDrawer();
   }
 
   function initStage1() {
@@ -393,6 +428,17 @@ document.addEventListener("DOMContentLoaded", () => {
     const kbBox = getEl("mouse-keyboard");
     const shiftBtn = getEl("kb-shift-btn");
     const backspaceBtn = getEl("kb-backspace-btn");
+    const cheatWrap = getEl("kb-cheat-drawer-wrap");
+    const cheatTab = getEl("kb-cheat-tab");
+    const cheatDrawer = getEl("kb-cheat-drawer");
+
+    if (cheatTab && cheatWrap) {
+      cheatTab.addEventListener("click", () => {
+        const isOpen = cheatWrap.classList.toggle("open");
+        cheatTab.setAttribute("aria-expanded", String(isOpen));
+        if (cheatDrawer) cheatDrawer.setAttribute("aria-hidden", String(!isOpen));
+      });
+    }
 
     buildMouseKeyboard();
     renderUsernameRules();
@@ -1108,10 +1154,10 @@ document.addEventListener("DOMContentLoaded", () => {
   function buildRoundTiles(roundNum) {
     if (roundNum === 1) {
       return shuffleArray([
-        { id: "r1-m1", emoji: "🥟", label: "Ganga Gate Momos", target: true },
-        { id: "r1-m2", emoji: "🥟", label: "Ganga Gate Momos", target: true },
-        { id: "r1-m3", emoji: "🥟", label: "Ganga Gate Momos", target: true },
-        { id: "r1-m4", emoji: "🥟", label: "Ganga Gate Momos", target: true },
+        { id: "r1-m1", emoji: "🍜", label: "Yamuna Maggi", target: true },
+        { id: "r1-m2", emoji: "🍜", label: "Yamuna Maggi", target: true },
+        { id: "r1-m3", emoji: "🍜", label: "Yamuna Maggi", target: true },
+        { id: "r1-m4", emoji: "🍜", label: "Yamuna Maggi", target: true },
         { id: "r1-d1", emoji: "🥦", label: "Lauki", target: false },
         { id: "r1-d2", emoji: "📉", label: "74.9% Attendance", target: false },
         { id: "r1-d3", emoji: "🐛", label: "NullPointerException", target: false },
@@ -1204,7 +1250,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (badgeEl) badgeEl.textContent = `Round ${captchaRound} of 3`;
 
     if (captchaRound === 1 && promptEl) {
-      promptEl.textContent = "Select all squares containing Ganga Gate Momos (🥟)";
+      promptEl.textContent = "Select all squares containing Yamuna Maggi (🍜)";
     } else if (captchaRound === 2 && promptEl) {
       promptEl.textContent = "Select the 1 square experiencing a minor existential crisis.";
     } else if (promptEl) {
