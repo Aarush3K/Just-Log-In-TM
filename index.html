@@ -173,6 +173,34 @@
           <div>DODGES REMAINING: <span id="dodge-counter">5</span></div>
         </div>
 
+        <div class="stage3-traps">
+          <div class="trap-box">
+            <label class="trap-checkbox-label font-times" for="human-lab-checkbox">
+              <input id="human-lab-checkbox" type="checkbox" />
+              <span>I am a real human and not skipping an MNNIT lab</span>
+              <span id="human-lab-timer" class="lab-timer font-pixel hidden">4.0s</span>
+            </label>
+            <div id="human-lab-msg" class="trap-msg font-pixel hidden" role="status"></div>
+          </div>
+
+          <div class="trap-box terms-trap-box">
+            <div class="terms-trap-header font-pixel">Mandatory Terms of Login</div>
+            <div class="terms-trap-controls">
+              <button id="terms-agree-btn" type="button" class="terms-toggle-btn" aria-pressed="false">
+                I Agree
+              </button>
+              <button id="terms-decline-btn" type="button" class="terms-toggle-btn" aria-pressed="false">
+                I Decline
+              </button>
+            </div>
+            <div id="terms-trap-msg" class="trap-msg font-pixel hidden" role="status"></div>
+          </div>
+        </div>
+
+        <div id="runaway-taunt" class="runaway-taunt font-comic" aria-live="polite">
+          Catch the Submit button if you can!
+        </div>
+
         <div id="runaway-arena" class="runaway-arena">
           <button id="runaway-submit-btn" type="button" class="chaos-btn btn-pink runaway-btn font-impact">
             Submit

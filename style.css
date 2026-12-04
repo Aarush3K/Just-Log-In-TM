@@ -738,8 +738,134 @@ body::before {
   border-color: #000;
 }
 
+.runaway-btn.shrunk {
+  transform: translate(-50%, -50%) scale(0.8);
+}
+
+.runaway-btn.exhausted {
+  animation: runaway-pant 0.7s ease-in-out infinite;
+}
+
+@keyframes runaway-pant {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1, 1) rotate(0deg);
+  }
+  25% {
+    transform: translate(-50%, -50%) scale(1.04, 0.95) rotate(-1.5deg);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(0.97, 1.04) rotate(1.5deg);
+  }
+  75% {
+    transform: translate(-50%, -50%) scale(1.03, 0.96) rotate(-1deg);
+  }
+}
+
 .runaway-btn:active {
   transform: translate(calc(-50% + 2px), calc(-50% + 2px));
+}
+
+.decoy-btn {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  background: #ff2aa6;
+  color: #fff;
+  border-color: #2b0019;
+  opacity: 0.95;
+}
+
+.decoy-btn.decoy-shade-1 {
+  background: #ff148f;
+}
+
+.decoy-btn.decoy-shade-2 {
+  background: #e6007a;
+}
+
+.decoy-btn.decoy-shade-3 {
+  background: #ff38a8;
+}
+
+.stage3-traps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.trap-box {
+  background: #fff7cc;
+  border: 2px dashed #000;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.trap-checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  flex-wrap: wrap;
+}
+
+.lab-timer {
+  margin-left: auto;
+  background: #000;
+  color: var(--neon-lime);
+  padding: 2px 6px;
+  font-size: 11px;
+  border: 1px solid var(--neon-pink);
+}
+
+.trap-msg {
+  margin-top: 5px;
+  font-size: 11px;
+  color: #b3002d;
+  font-weight: bold;
+}
+
+.terms-trap-header {
+  font-size: 12px;
+  margin-bottom: 6px;
+  color: #000;
+}
+
+.terms-trap-controls {
+  display: flex;
+  gap: 8px;
+}
+
+.terms-toggle-btn {
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: bold;
+  border: 2px solid #000;
+  background: #e2e2e2;
+  color: #000;
+  cursor: pointer;
+}
+
+.terms-toggle-btn.selected {
+  background: var(--neon-lime);
+  color: #000;
+  box-shadow: 2px 2px 0 #000;
+}
+
+.runaway-taunt {
+  min-height: 22px;
+  margin-bottom: 6px;
+  padding: 4px 8px;
+  background: #000;
+  color: var(--neon-yellow);
+  border: 2px solid var(--neon-cyan);
+  font-size: 13px;
+  text-align: center;
+}
+
+.runaway-taunt.roast {
+  color: #ff6699;
+  border-color: #ff6699;
 }
 
 /* ==========================================================================

@@ -555,64 +555,297 @@ document.addEventListener("DOMContentLoaded", () => {
   /* ========================================================================
      6. STAGE 3: RUNAWAY SUBMIT BUTTON (5 DODGES THEN CATCHABLE)
      ======================================================================== */
+  const DECOY_LABELS = ["SUBMTI", "CONFIRM", "CONTINUE", "LOG IN NOW", "SUBMIT?"];
+  const DECOY_ROASTS = [
+    "Wrong one, that's a hologram",
+    "Decoy clicked! Patience -2%",
+    "Nice aim, wrong button",
+    "That button was purely decorative",
+    "404: Real Submit not found there"
+  ];
+  const DODGE_TAUNTS = [
+    "Too slow!",
+    "Missed me!",
+    "Nice laggy cursor bro",
+    "Almost had it!",
+    "Okay, okay, I'm out of breath..."
+  ];
+
+  let stage3ConfirmStep = 0;
+  let termsAgreed = false;
+  let humanLabIntervalId = null;
+  let activeDecoys = [];
+  let realMousePos = { x: -9999, y: -9999 };
+
+  document.addEventListener(
+    "mousemove",
+    (e) => {
+      realMousePos.x = e.clientX;
+      realMousePos.y = e.clientY;
+    },
+    { passive: true }
+  );
+
+  function rectsOverlap(a, b, buffer = 0) {
+    return (
+      a.left - buffer < b.right &&
+      a.right + buffer > b.left &&
+      a.top - buffer < b.bottom &&
+      a.bottom + buffer > b.top
+    );
+  }
+
+  function makeBox(cx, cy, w, h) {
+    return {
+      left: cx - w / 2,
+      right: cx + w / 2,
+      top: cy - h / 2,
+      bottom: cy + h / 2
+    };
+  }
+
+  function setStage3Taunt(text, isRoast = false) {
+    const tauntEl = getEl("runaway-taunt");
+    if (!tauntEl) return;
+    tauntEl.textContent = text;
+    tauntEl.classList.toggle("roast", isRoast);
+  }
+
+  function clearStage3Decoys() {
+    const arena = getEl("runaway-arena");
+    if (arena) {
+      arena.querySelectorAll(".decoy-btn").forEach((el) => el.remove());
+    }
+    activeDecoys = [];
+  }
+
+  function clearHumanLabTimer() {
+    if (humanLabIntervalId) {
+      clearInterval(humanLabIntervalId);
+      humanLabIntervalId = null;
+    }
+    const timerEl = getEl("human-lab-timer");
+    if (timerEl) timerEl.classList.add("hidden");
+  }
+
+  function updateTermsUI() {
+    const agreeBtn = getEl("terms-agree-btn");
+    const declineBtn = getEl("terms-decline-btn");
+    if (agreeBtn) {
+      agreeBtn.classList.toggle("selected", termsAgreed);
+      agreeBtn.setAttribute("aria-pressed", String(termsAgreed));
+    }
+    if (declineBtn) {
+      declineBtn.classList.remove("selected");
+      declineBtn.setAttribute("aria-pressed", "false");
+    }
+  }
+
+  function spawnDecoyButton(x, y, dodgeNumber) {
+    const arena = getEl("runaway-arena");
+    if (!arena) return;
+
+    const decoy = document.createElement("button");
+    decoy.type = "button";
+    const shadeIdx = ((dodgeNumber - 1) % 3) + 1;
+    decoy.className = `chaos-btn decoy-btn decoy-shade-${shadeIdx} font-impact`;
+    decoy.textContent = DECOY_LABELS[(dodgeNumber - 1) % DECOY_LABELS.length];
+
+    // Measure decoy dimensions off-screen inside arena
+    decoy.style.visibility = "hidden";
+    decoy.style.left = `${Math.round(x)}px`;
+    decoy.style.top = `${Math.round(y)}px`;
+    arena.appendChild(decoy);
+
+    const decoyW = decoy.offsetWidth || 108;
+    const decoyH = decoy.offsetHeight || 42;
+    const arenaW = arena.clientWidth;
+    const arenaH = arena.clientHeight;
+    const minX = decoyW / 2 + 10;
+    const maxX = Math.max(minX + 4, arenaW - decoyW / 2 - 10);
+    const minY = decoyH / 2 + 10;
+    const maxY = Math.max(minY + 4, arenaH - decoyH / 2 - 10);
+
+    const overlapsAnyDecoy = (cx, cy) => {
+      const box = makeBox(cx, cy, decoyW, decoyH);
+      return activeDecoys.some((d) => rectsOverlap(box, makeBox(d.x, d.y, d.w, d.h), 10));
+    };
+
+    let placeX = Math.min(maxX, Math.max(minX, x));
+    let placeY = Math.min(maxY, Math.max(minY, y));
+    let placed = !overlapsAnyDecoy(placeX, placeY);
+
+    while (!placed) {
+      for (let attempt = 0; attempt < 24; attempt += 1) {
+        const candX = minX + Math.random() * (maxX - minX);
+        const candY = minY + Math.random() * (maxY - minY);
+        if (!overlapsAnyDecoy(candX, candY)) {
+          placeX = candX;
+          placeY = candY;
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) {
+        const oldest = activeDecoys.shift();
+        if (oldest && oldest.el) {
+          oldest.el.remove();
+        } else {
+          break;
+        }
+      }
+    }
+
+    decoy.style.left = `${Math.round(placeX)}px`;
+    decoy.style.top = `${Math.round(placeY)}px`;
+    decoy.style.visibility = "";
+
+    const decoyRecord = { el: decoy, x: placeX, y: placeY, w: decoyW, h: decoyH };
+    activeDecoys.push(decoyRecord);
+
+    decoy.addEventListener("click", () => {
+      const roast = DECOY_ROASTS[Math.floor(Math.random() * DECOY_ROASTS.length)];
+      setStage3Taunt(roast, true);
+      dropPatience(2);
+      const idx = activeDecoys.indexOf(decoyRecord);
+      if (idx !== -1) activeDecoys.splice(idx, 1);
+      decoy.remove();
+    });
+  }
+
   function updateRunawayUI() {
     const btn = getEl("runaway-submit-btn");
     const counter = getEl("dodge-counter");
     const remaining = Math.max(0, 5 - appState.dodges);
     if (counter) counter.textContent = String(remaining);
     if (!btn) return;
+
+    btn.classList.remove("shrunk", "exhausted", "catchable");
+
+    if (appState.calmMode) {
+      btn.classList.add("catchable");
+      btn.textContent =
+        stage3ConfirmStep === 1
+          ? "ARE YOU SURE?"
+          : stage3ConfirmStep === 2
+          ? "REALLY SURE?"
+          : "Submit";
+      return;
+    }
+
+    if (appState.dodges >= 5) {
+      btn.classList.add("catchable", "exhausted");
+      if (stage3ConfirmStep === 0) {
+        btn.textContent = "*wheeze* okay fine, you win";
+      } else if (stage3ConfirmStep === 1) {
+        btn.textContent = "ARE YOU SURE?";
+      } else {
+        btn.textContent = "REALLY SURE?";
+      }
+      return;
+    }
+
+    if (appState.dodges === 3 || appState.dodges === 4) {
+      btn.classList.add("shrunk");
+    }
+
     const labelIdx = Math.min(appState.dodges, DODGE_LABELS.length - 1);
     btn.textContent = DODGE_LABELS[labelIdx];
-    if (appState.dodges >= 5 || appState.calmMode) {
-      btn.classList.add("catchable");
-      if (appState.dodges >= 5) btn.textContent = "Ok fine";
-    } else {
-      btn.classList.remove("catchable");
-    }
   }
 
-  // Gag: button leaps away inside the arena up to 5 times
+  // Gag: button leaps away inside the arena up to 5 times, leaving decoys behind
   function dodgeSubmitButton() {
     if (appState.calmMode || appState.dodges >= 5) return;
     const arena = getEl("runaway-arena");
     const btn = getEl("runaway-submit-btn");
     if (!arena || !btn) return;
 
+    const arenaW = arena.clientWidth;
+    const arenaH = arena.clientHeight;
+    const curX = parseFloat(btn.style.left) || arenaW / 2;
+    const curY = parseFloat(btn.style.top) || arenaH / 2;
+
     appState.dodges += 1;
     dropPatience(5);
 
-    const arenaW = arena.clientWidth;
-    const arenaH = arena.clientHeight;
+    spawnDecoyButton(curX, curY, appState.dodges);
+
     const btnW = btn.offsetWidth || 100;
     const btnH = btn.offsetHeight || 44;
-
     const minX = btnW / 2 + 16;
     const maxX = Math.max(minX + 10, arenaW - btnW / 2 - 16);
     const minY = btnH / 2 + 14;
     const maxY = Math.max(minY + 10, arenaH - btnH / 2 - 14);
 
-    const curX = parseFloat(btn.style.left) || arenaW / 2;
-    const curY = parseFloat(btn.style.top) || arenaH / 2;
+    const arenaRect = arena.getBoundingClientRect();
+    const cursorRelX = appState.cursorPos.x - arenaRect.left;
+    const cursorRelY = appState.cursorPos.y - arenaRect.top;
+    const realRelX = realMousePos.x - arenaRect.left;
+    const realRelY = realMousePos.y - arenaRect.top;
+
+    const isValidSpot = (candX, candY) => {
+      if (Math.hypot(candX - curX, candY - curY) < 70) return false;
+      if (Math.hypot(candX - cursorRelX, candY - cursorRelY) < 75) return false;
+      if (realMousePos.x > -9000 && Math.hypot(candX - realRelX, candY - realRelY) < 75) return false;
+      const candBox = makeBox(candX, candY, btnW, btnH);
+      return !activeDecoys.some((d) => rectsOverlap(candBox, makeBox(d.x, d.y, d.w, d.h), 8));
+    };
 
     let nextX = minX + Math.random() * (maxX - minX);
     let nextY = minY + Math.random() * (maxY - minY);
-    for (let attempt = 0; attempt < 12; attempt += 1) {
-      const candX = minX + Math.random() * (maxX - minX);
-      const candY = minY + Math.random() * (maxY - minY);
-      if (Math.hypot(candX - curX, candY - curY) >= 95) {
-        nextX = candX;
-        nextY = candY;
-        break;
+    let found = false;
+
+    while (!found) {
+      for (let attempt = 0; attempt < 30; attempt += 1) {
+        const candX = minX + Math.random() * (maxX - minX);
+        const candY = minY + Math.random() * (maxY - minY);
+        if (isValidSpot(candX, candY)) {
+          nextX = candX;
+          nextY = candY;
+          found = true;
+          break;
+        }
+      }
+      if (!found) {
+        if (activeDecoys.length > 0) {
+          const oldest = activeDecoys.shift();
+          if (oldest && oldest.el) oldest.el.remove();
+        } else {
+          break;
+        }
       }
     }
 
     btn.style.left = `${Math.round(nextX)}px`;
     btn.style.top = `${Math.round(nextY)}px`;
+
+    const tauntIdx = Math.min(appState.dodges - 1, DODGE_TAUNTS.length - 1);
+    setStage3Taunt(DODGE_TAUNTS[tauntIdx], false);
     updateRunawayUI();
   }
 
   function onEnterStage3() {
     appState.dodges = 0;
+    stage3ConfirmStep = 0;
+    termsAgreed = false;
+    clearStage3Decoys();
+    clearHumanLabTimer();
+
+    const labCheckbox = getEl("human-lab-checkbox");
+    const labMsg = getEl("human-lab-msg");
+    const termsMsg = getEl("terms-trap-msg");
+    if (labCheckbox) labCheckbox.checked = false;
+    if (labMsg) {
+      labMsg.textContent = "";
+      labMsg.classList.add("hidden");
+    }
+    if (termsMsg) {
+      termsMsg.textContent = "";
+      termsMsg.classList.add("hidden");
+    }
+    updateTermsUI();
+    setStage3Taunt("Catch the Submit button if you can!", false);
+
     const sumUser = getEl("summary-user");
     const sumPass = getEl("summary-pass");
     const btn = getEl("runaway-submit-btn");
@@ -627,6 +860,69 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function initStage3() {
     const btn = getEl("runaway-submit-btn");
+    const labCheckbox = getEl("human-lab-checkbox");
+    const labTimerEl = getEl("human-lab-timer");
+    const labMsgEl = getEl("human-lab-msg");
+    const agreeBtn = getEl("terms-agree-btn");
+    const declineBtn = getEl("terms-decline-btn");
+    const termsMsgEl = getEl("terms-trap-msg");
+
+    if (labCheckbox) {
+      labCheckbox.addEventListener("change", () => {
+        clearHumanLabTimer();
+        if (!labCheckbox.checked) return;
+
+        if (labMsgEl) {
+          labMsgEl.textContent = "";
+          labMsgEl.classList.add("hidden");
+        }
+
+        let remainingMs = 4000;
+        if (labTimerEl) {
+          labTimerEl.textContent = "4.0s";
+          labTimerEl.classList.remove("hidden");
+        }
+
+        humanLabIntervalId = setInterval(() => {
+          remainingMs -= 100;
+          if (remainingMs <= 0) {
+            clearHumanLabTimer();
+            labCheckbox.checked = false;
+            if (labMsgEl) {
+              labMsgEl.textContent = "Checkbox expired due to Teliyarganj traffic delay—re-check it!";
+              labMsgEl.classList.remove("hidden");
+            }
+            return;
+          }
+          if (labTimerEl) {
+            labTimerEl.textContent = `${(remainingMs / 1000).toFixed(1)}s`;
+          }
+        }, 100);
+      });
+    }
+
+    if (agreeBtn) {
+      agreeBtn.addEventListener("click", () => {
+        termsAgreed = !termsAgreed;
+        updateTermsUI();
+        if (termsMsgEl) {
+          termsMsgEl.textContent = "";
+          termsMsgEl.classList.add("hidden");
+        }
+      });
+    }
+
+    if (declineBtn) {
+      declineBtn.addEventListener("click", () => {
+        termsAgreed = true;
+        updateTermsUI();
+        if (termsMsgEl) {
+          termsMsgEl.textContent = "Decline button broken—auto-opted into Terms of Suffering";
+          termsMsgEl.classList.remove("hidden");
+        }
+      });
+    }
+
     if (!btn) return;
 
     btn.addEventListener("mouseenter", () => {
@@ -640,6 +936,31 @@ document.addEventListener("DOMContentLoaded", () => {
         dodgeSubmitButton();
         return;
       }
+
+      if (stage3ConfirmStep === 0) {
+        stage3ConfirmStep = 1;
+        updateRunawayUI();
+        return;
+      }
+
+      if (stage3ConfirmStep === 1) {
+        stage3ConfirmStep = 2;
+        updateRunawayUI();
+        return;
+      }
+
+      if (!labCheckbox || !labCheckbox.checked) {
+        setStage3Taunt("Check the MNNIT lab human box before submitting!", true);
+        return;
+      }
+
+      if (!termsAgreed) {
+        setStage3Taunt("You must agree to the Mandatory Terms of Login!", true);
+        return;
+      }
+
+      clearStage3Decoys();
+      clearHumanLabTimer();
       goToStage(4);
     });
   }
@@ -1067,7 +1388,7 @@ document.addEventListener("DOMContentLoaded", () => {
           }
         }
 
-        if (control.dataset.spinning === "true") {
+        if (control.dataset.preSpinning === "true" || control.dataset.spinning === "true") {
           event.preventDefault();
           event.stopImmediatePropagation();
           return;
@@ -1076,41 +1397,61 @@ document.addEventListener("DOMContentLoaded", () => {
         event.preventDefault();
         event.stopImmediatePropagation();
 
-        const rect = control.getBoundingClientRect();
-        const prevWidth = control.style.width;
-        const prevHeight = control.style.height;
-        const prevMinWidth = control.style.minWidth;
-        const prevMinHeight = control.style.minHeight;
-        const originalHTML = control.innerHTML;
-
-        control.style.width = `${rect.width}px`;
-        control.style.height = `${rect.height}px`;
-        control.style.minWidth = `${rect.width}px`;
-        control.style.minHeight = `${rect.height}px`;
-        control.dataset.spinning = "true";
-        control.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span>';
+        control.dataset.preSpinning = "true";
+        const preDelay = 380 + Math.floor(Math.random() * 41);
 
         setTimeout(() => {
-          control.innerHTML = originalHTML;
-          control.style.width = prevWidth;
-          control.style.height = prevHeight;
-          control.style.minWidth = prevMinWidth;
-          control.style.minHeight = prevMinHeight;
-          delete control.dataset.spinning;
+          delete control.dataset.preSpinning;
 
-          if (!appState.calmMode && !appState.konamiPretty) {
-            control.dataset.spinReady = "true";
+          if (appState.calmMode || appState.konamiPretty) {
+            control.dispatchEvent(
+              new MouseEvent("click", {
+                bubbles: true,
+                cancelable: true,
+                view: window,
+                clientX: event.clientX,
+                clientY: event.clientY
+              })
+            );
+            return;
           }
-          control.dispatchEvent(
-            new MouseEvent("click", {
-              bubbles: true,
-              cancelable: true,
-              view: window,
-              clientX: event.clientX,
-              clientY: event.clientY
-            })
-          );
-        }, 480);
+
+          const rect = control.getBoundingClientRect();
+          const prevWidth = control.style.width;
+          const prevHeight = control.style.height;
+          const prevMinWidth = control.style.minWidth;
+          const prevMinHeight = control.style.minHeight;
+          const originalHTML = control.innerHTML;
+
+          control.style.width = `${rect.width}px`;
+          control.style.height = `${rect.height}px`;
+          control.style.minWidth = `${rect.width}px`;
+          control.style.minHeight = `${rect.height}px`;
+          control.dataset.spinning = "true";
+          control.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span>';
+
+          setTimeout(() => {
+            control.innerHTML = originalHTML;
+            control.style.width = prevWidth;
+            control.style.height = prevHeight;
+            control.style.minWidth = prevMinWidth;
+            control.style.minHeight = prevMinHeight;
+            delete control.dataset.spinning;
+
+            if (!appState.calmMode && !appState.konamiPretty) {
+              control.dataset.spinReady = "true";
+            }
+            control.dispatchEvent(
+              new MouseEvent("click", {
+                bubbles: true,
+                cancelable: true,
+                view: window,
+                clientX: event.clientX,
+                clientY: event.clientY
+              })
+            );
+          }, 450);
+        }, preDelay);
       },
       true
     );
