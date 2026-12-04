@@ -1260,118 +1260,182 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   /* ========================================================================
-     8. STAGE 5: REVERSE AGE VERIFICATION SLIDER
+     8. STAGE 5: AGE VERIFICATION SLIDER
      ======================================================================== */
-  function renderAgeSlider() {
-    const display = getEl("age-value-display");
-    const verdict = getEl("age-verdict");
-    const fill = getEl("reverse-slider-fill");
-    const thumb = getEl("reverse-slider-thumb");
-    const track = getEl("reverse-slider-track");
+  let ageSliderPos = 50;
+  let ageSliderVel = 0;
+  let ageSliderTilt = 0;
+  let ageSliderDragging = false;
+  let ageSliderGrabSide = 1; // 1 = right side, -1 = left side
+  let ageSliderRafId = null;
+  let ageSliderLastTime = 0;
 
-    const age = appState.age;
-    if (display) display.textContent = String(age);
-    if (fill) fill.style.width = `${age}%`;
+  function stopAgeSliderLoop() {
+    if (ageSliderRafId) {
+      cancelAnimationFrame(ageSliderRafId);
+      ageSliderRafId = null;
+    }
+  }
+
+  function renderAgeSlider() {
+    const valEl = getEl("age-value-display");
+    const tiltEl = getEl("age-tilt-display");
+    const box = getEl("age-slider-box");
+    const thumb = getEl("age-slider-thumb");
+
+    const roundedAge = Math.round(ageSliderPos);
+    const displayTilt = appState.calmMode ? 0 : Math.round(ageSliderTilt);
+
+    if (valEl) valEl.textContent = String(roundedAge);
+    if (tiltEl) tiltEl.textContent = `${displayTilt > 0 ? "+" : ""}${displayTilt}°`;
+    if (box) {
+      box.style.transform = `rotate(${appState.calmMode ? 0 : ageSliderTilt}deg)`;
+      box.setAttribute("aria-valuenow", String(roundedAge));
+    }
     if (thumb) {
-      thumb.style.left = `${age}%`;
-      thumb.textContent = age >= 18 ? "🧑" : "👶";
+      thumb.style.left = `${ageSliderPos}%`;
     }
-    if (track) track.setAttribute("aria-valuenow", String(age));
-    if (verdict) {
-      if (age >= 65) verdict.textContent = "(Suspiciously ancient, yet legal.)";
-      else if (age >= 18) verdict.textContent = "(18+! Barely legal in this timeline.)";
-      else verdict.textContent = "(Too young. Go away.)";
-    }
+  }
+
+  function startAgeSliderLoop() {
+    stopAgeSliderLoop();
+    ageSliderLastTime = performance.now();
+
+    const step = (now) => {
+      if (appState.currentStage !== 5) return;
+
+      const dt = Math.min(0.05, Math.max(0.001, (now - ageSliderLastTime) / 1000));
+      ageSliderLastTime = now;
+
+      if (!appState.calmMode) {
+        const angleRad = (ageSliderTilt * Math.PI) / 180;
+        ageSliderVel += Math.sin(angleRad) * 260 * dt;
+        ageSliderVel *= Math.pow(0.96, dt * 60);
+        ageSliderPos += ageSliderVel * dt;
+
+        if (ageSliderPos <= 0) {
+          ageSliderPos = 0;
+          ageSliderVel = 0;
+        } else if (ageSliderPos >= 100) {
+          ageSliderPos = 100;
+          ageSliderVel = 0;
+        }
+      } else {
+        ageSliderTilt = 0;
+        ageSliderVel = 0;
+      }
+
+      renderAgeSlider();
+      ageSliderRafId = requestAnimationFrame(step);
+    };
+
+    ageSliderRafId = requestAnimationFrame(step);
   }
 
   function onEnterStage5() {
-    appState.age = 5;
-    appState.sliderDragging = false;
+    ageSliderPos = 50;
+    ageSliderVel = 0;
+    ageSliderTilt = 0;
+    ageSliderDragging = false;
+    const roastEl = getEl("age-roast-msg");
+    if (roastEl) roastEl.textContent = "";
     renderAgeSlider();
-  }
-
-  function handleSliderDropCheck() {
-    if (appState.age >= 18) {
-      showMessage(`Age ${appState.age} locked in! Hit CONFIRM BIOLOGICAL AGE to enter.`, false);
-      return;
-    }
-    appState.stageAttempts[5] += 1;
-    dropPatience(8);
-
-    // Hidden fallback: after 5 failed drops below 18, time passes and grants age 18
-    if (appState.stageAttempts[5] >= 5) {
-      appState.age = 18;
-      renderAgeSlider();
-      showMessage("So much time passed while you fought the slider that you turned 18!", false);
-      return;
-    }
-    showMessage(
-      `Age ${appState.age}?! Remember: drag LEFT to go UP (or click left side of bar). (${appState.stageAttempts[5]}/5)`,
-      true
-    );
+    startAgeSliderLoop();
   }
 
   function initStage5() {
-    const track = getEl("reverse-slider-track");
+    const box = getEl("age-slider-box");
     const nextBtn = getEl("stage-5-next-btn");
+    const roastEl = getEl("age-roast-msg");
 
-    if (track) {
-      track.addEventListener("pointerdown", (event) => {
-        const rect = track.getBoundingClientRect();
-        appState.sliderDragging = true;
-        appState.sliderStartX = event.clientX;
-        // Clicking the track jumps inversely so even single-clicks follow reverse physics
-        if (rect.width > 0) {
-          const ratio = (event.clientX - rect.left) / rect.width;
-          appState.age = Math.max(0, Math.min(100, Math.round((1 - ratio) * 100)));
-          appState.sliderStartAge = appState.age;
-          renderAgeSlider();
-        }
-        if (track.setPointerCapture) {
-          try {
-            track.setPointerCapture(event.pointerId);
-          } catch (_err) {
-            // Safe ignore if synthetic pointer
-          }
-        }
-      });
+    const updateFromPointer = (clientX, clientY) => {
+      if (!box) return;
+      const rect = box.getBoundingClientRect();
+      if (rect.width <= 0) return;
 
-      track.addEventListener("pointermove", (event) => {
-        if (!appState.sliderDragging) return;
-        const rect = track.getBoundingClientRect();
-        if (rect.width <= 0) return;
-        const deltaPx = event.clientX - appState.sliderStartX;
-        const deltaPct = (deltaPx / rect.width) * 100;
-        // Gag: dragging right decreases age; dragging left increases age
-        appState.age = Math.max(0, Math.min(100, Math.round(appState.sliderStartAge - deltaPct)));
+      if (appState.calmMode) {
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        ageSliderPos = Math.round(ratio * 100);
+        ageSliderVel = 0;
+        ageSliderTilt = 0;
         renderAgeSlider();
+        return;
+      }
+
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const dx = clientX - centerX;
+      const dy = clientY - centerY;
+      const rawDeg = (Math.atan2(dy, Math.max(24, Math.abs(dx))) * 180) / Math.PI;
+      const signedDeg = ageSliderGrabSide * rawDeg;
+      ageSliderTilt = Math.max(-35, Math.min(35, signedDeg));
+      renderAgeSlider();
+    };
+
+    if (box) {
+      box.addEventListener("mousedown", (event) => {
+        const rect = box.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        ageSliderGrabSide = event.clientX >= centerX ? 1 : -1;
+        ageSliderDragging = true;
+        updateFromPointer(event.clientX, event.clientY);
       });
 
-      track.addEventListener("pointerup", () => {
-        if (!appState.sliderDragging) return;
-        appState.sliderDragging = false;
-        handleSliderDropCheck();
+      window.addEventListener("mousemove", (event) => {
+        if (!ageSliderDragging || appState.currentStage !== 5) return;
+        updateFromPointer(event.clientX, event.clientY);
       });
 
-      // Keyboard fallback for accessibility
-      track.addEventListener("keydown", (event) => {
-        if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-          appState.age = Math.min(100, appState.age + 5);
-          renderAgeSlider();
-        } else if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-          appState.age = Math.max(0, appState.age - 5);
-          renderAgeSlider();
-        }
+      window.addEventListener("mouseup", () => {
+        ageSliderDragging = false;
       });
     }
 
     if (nextBtn) {
       nextBtn.addEventListener("click", () => {
-        if (appState.age >= 18) {
-          goToStage(6);
+        const age = Math.round(ageSliderPos);
+
+        if (age < 17) {
+          dropPatience(6);
+          const underRoasts = [
+            `What are you even doing on here at age ${age}? Go finish your homework.`,
+            `Age ${age}? Come back when you're old enough to fail an engineering viva.`,
+            `Access denied: minimum age for suffering is 17.`
+          ];
+          if (roastEl) {
+            roastEl.textContent = underRoasts[Math.floor(Math.random() * underRoasts.length)];
+          }
+          if (box) {
+            box.classList.remove("shake");
+            void box.offsetWidth;
+            box.classList.add("shake");
+            setTimeout(() => box.classList.remove("shake"), 450);
+          }
           return;
         }
-        handleSliderDropCheck();
+
+        if (age > 27) {
+          dropPatience(6);
+          const overRoasts = [
+            `What are you even doing on here at age ${age}? Shouldn't you be complaining about back pain?`,
+            `Age ${age}? Are you lost, Professor, or did you forget your reading glasses?`,
+            `Nice try, unc. Try tilting it back a couple decades.`
+          ];
+          if (roastEl) {
+            roastEl.textContent = overRoasts[Math.floor(Math.random() * overRoasts.length)];
+          }
+          if (box) {
+            box.classList.remove("shake");
+            void box.offsetWidth;
+            box.classList.add("shake");
+            setTimeout(() => box.classList.remove("shake"), 450);
+          }
+          return;
+        }
+
+        stopAgeSliderLoop();
+        showMessage(`Age ${age} verified. Welcome to the struggle.`, false);
+        goToStage(6);
       });
     }
   }
