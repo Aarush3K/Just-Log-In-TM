@@ -13,9 +13,14 @@ document.addEventListener("DOMContentLoaded", () => {
     currentStage: 1,
     startTimeMs: Date.now(),
     patience: 100,
+    patienceFrozen: false,
+    resettingRun: false,
     calmMode: false,
     konamiPretty: false,
     konamiIndex: 0,
+    devMode: false,
+    devDisableCursorLag: false,
+    devDisableBtnDelay: false,
     ratingPopupShown: false,
 
     // Stage 1: Username
@@ -138,12 +143,93 @@ document.addEventListener("DOMContentLoaded", () => {
     box.textContent = "";
   }
 
-  function dropPatience(amount) {
-    appState.patience = Math.max(0, appState.patience - amount);
+  function updatePatienceUI() {
     const meter = getEl("frustration-meter");
     if (meter) {
-      meter.textContent = `Patience Left: ${appState.patience}%`;
+      meter.textContent = `Patience Left: ${Math.max(0, Math.round(appState.patience))}%`;
     }
+  }
+
+  function clearAllPopups() {
+    document
+      .querySelectorAll(
+        ".ad-popup, .floating-ad, .floating-ppu, .ppu-window, .page-wide-ppu, .popup-overlay, #idle-pause-ppu, #rating-ppu, #terms-scroll-ppu, #spin-wheel-ppu"
+      )
+      .forEach((el) => el.remove());
+
+    const ratingModal = getEl("rating-modal");
+    if (ratingModal) ratingModal.classList.add("hidden");
+
+    appState.ratingPopupShown = false;
+    if (Array.isArray(appState.activePopups)) appState.activePopups = [];
+    if ("isModalOpen" in appState) appState.isModalOpen = false;
+
+    if (appState.timers) {
+      ["adPopup", "ratingPopup", "idlePopup", "sideAds"].forEach((key) => {
+        if (appState.timers[key]) {
+          clearTimeout(appState.timers[key]);
+          clearInterval(appState.timers[key]);
+          appState.timers[key] = null;
+        }
+      });
+    }
+  }
+
+  function triggerZeroPatienceReset() {
+    if (appState.resettingRun) return;
+    appState.resettingRun = true;
+    appState.patience = 0;
+    updatePatienceUI();
+
+    const overlay = getEl("patience-gameover-overlay");
+    if (overlay) overlay.classList.remove("hidden");
+
+    setTimeout(() => {
+      if (overlay) overlay.classList.add("hidden");
+      appState.patience = 100;
+      appState.startTimeMs = Date.now();
+      appState.ratingPopupShown = false;
+      appState.resettingRun = false;
+      updatePatienceUI();
+
+      clearAllPopups();
+      appState.username = "";
+      appState.kbShift = false;
+      const userEl = getEl("username-input");
+      if (userEl) userEl.value = "";
+
+      appState.password = "";
+      appState.unlockedPasswordRule = 1;
+      appState.dodges = 0;
+      clearStage3Decoys();
+      clearHumanLabTimer();
+      clearStage4Timers();
+      stopAgeSliderLoop();
+
+      goToStage(1);
+      if (typeof spawnAdPopup === "function") {
+        spawnAdPopup();
+        spawnAdPopup();
+      }
+    }, 1800);
+  }
+
+  function dropPatience(amount) {
+    if (appState.resettingRun) return;
+    appState.patience = Math.max(0, appState.patience - amount);
+    updatePatienceUI();
+    if (appState.patience <= 0) {
+      triggerZeroPatienceReset();
+    }
+  }
+
+  function initPatienceTimer() {
+    setInterval(() => {
+      if (appState.calmMode || appState.patienceFrozen || appState.resettingRun) return;
+      if (appState.currentStage === 6) return;
+      // 100% over 150 seconds = 0.6667% per second (0.1667% per 250ms)
+      dropPatience(100 / 150 / 4);
+    }, 250);
   }
 
   // Updates the intentionally misleading progress bar per stage
@@ -1604,7 +1690,18 @@ document.addEventListener("DOMContentLoaded", () => {
     );
 
     function updateCursor() {
-      if (!appState.calmMode && !appState.konamiPretty && appState.cursorQueue.length > 0) {
+      const hoveringDev =
+        appState.devMode &&
+        realMousePos.x > -9000 &&
+        document.elementFromPoint(realMousePos.x, realMousePos.y)?.closest("#dev-tools-panel");
+
+      if (appState.devDisableCursorLag || hoveringDev) {
+        cursorEl.style.display = "none";
+      } else {
+        cursorEl.style.display = "";
+      }
+
+      if (!appState.calmMode && !appState.konamiPretty && !appState.devDisableCursorLag && appState.cursorQueue.length > 0) {
         const targetTime = performance.now() - 320;
         while (appState.cursorQueue.length > 1 && appState.cursorQueue[1].t <= targetTime) {
           appState.cursorQueue.shift();
@@ -1645,13 +1742,13 @@ document.addEventListener("DOMContentLoaded", () => {
     document.addEventListener(
       "click",
       (event) => {
-        if (appState.calmMode || appState.konamiPretty) return;
+        if (appState.calmMode || appState.konamiPretty || appState.devDisableBtnDelay) return;
 
         const targetEl = event.target instanceof Element ? event.target : null;
         if (!targetEl) return;
 
-        // Exclude text inputs so typing directly into boxes stays instant
-        if (targetEl.closest("input, textarea, select")) return;
+        // Dev panel & text inputs stay instant
+        if (targetEl.closest("#dev-tools-panel, input, textarea, select")) return;
 
         const control = targetEl.closest("button, [role='button'], .fake-context-menu li");
         if (!control) return;
@@ -1827,10 +1924,36 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Gag: Konami code makes the entire UI sleek and pretty for 3 seconds
-  function initKonamiEasterEgg() {
+  // Gag: Konami code gives 3s Sane UI peek then toggles persistent Dev / Showcase Tools
+  function triggerSaneUiPeek(onFinish) {
     const banner = getEl("mode-banner");
+    appState.konamiPretty = true;
+    document.body.classList.add("konami-pretty");
+    if (banner) {
+      banner.textContent = "✨ Konami Code! Enjoy 3 seconds of competent UI ✨";
+      banner.classList.remove("hidden");
+    }
+    clearTimeout(appState.timers.konami);
+    appState.timers.konami = setTimeout(() => {
+      appState.konamiPretty = false;
+      document.body.classList.remove("konami-pretty");
+      if (banner && !appState.calmMode) banner.classList.add("hidden");
+      if (typeof onFinish === "function") onFinish();
+    }, 3000);
+  }
 
+  function setDevMode(enabled) {
+    appState.devMode = enabled;
+    const panel = getEl("dev-tools-panel");
+    if (panel) panel.classList.toggle("hidden", !enabled);
+    if (!enabled) {
+      appState.patienceFrozen = false;
+      appState.devDisableCursorLag = false;
+      appState.devDisableBtnDelay = false;
+    }
+  }
+
+  function initKonamiEasterEgg() {
     document.addEventListener("keydown", (event) => {
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
       const expected = KONAMI_SEQUENCE[appState.konamiIndex];
@@ -1839,23 +1962,174 @@ document.addEventListener("DOMContentLoaded", () => {
         appState.konamiIndex += 1;
         if (appState.konamiIndex === KONAMI_SEQUENCE.length) {
           appState.konamiIndex = 0;
-          appState.konamiPretty = true;
-          document.body.classList.add("konami-pretty");
-          if (banner) {
-            banner.textContent = "✨ Konami Code! Enjoy 3 seconds of competent UI ✨";
-            banner.classList.remove("hidden");
+          if (appState.devMode) {
+            setDevMode(false);
+          } else {
+            triggerSaneUiPeek(() => {
+              setDevMode(true);
+            });
           }
-          clearTimeout(appState.timers.konami);
-          appState.timers.konami = setTimeout(() => {
-            appState.konamiPretty = false;
-            document.body.classList.remove("konami-pretty");
-            if (banner && !appState.calmMode) banner.classList.add("hidden");
-          }, 3000);
         }
       } else {
         appState.konamiIndex = key === KONAMI_SEQUENCE[0] ? 1 : 0;
       }
     });
+  }
+
+  function initDevPanel() {
+    const panel = getEl("dev-tools-panel");
+    const header = getEl("dev-tools-header");
+    const body = getEl("dev-tools-body");
+    const collapseBtn = getEl("dev-collapse-btn");
+    if (!panel) return;
+
+    // Draggable header
+    if (header) {
+      let dragging = false;
+      let offsetX = 0;
+      let offsetY = 0;
+      header.addEventListener("mousedown", (e) => {
+        if (e.target === collapseBtn) return;
+        dragging = true;
+        const rect = panel.getBoundingClientRect();
+        offsetX = e.clientX - rect.left;
+        offsetY = e.clientY - rect.top;
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (!dragging) return;
+        panel.style.left = `${Math.max(0, e.clientX - offsetX)}px`;
+        panel.style.top = `${Math.max(0, e.clientY - offsetY)}px`;
+        panel.style.right = "auto";
+        panel.style.bottom = "auto";
+      });
+      window.addEventListener("mouseup", () => {
+        dragging = false;
+      });
+    }
+
+    if (collapseBtn && body) {
+      collapseBtn.addEventListener("click", () => {
+        body.classList.toggle("collapsed");
+        collapseBtn.textContent = body.classList.contains("collapsed") ? "+" : "_";
+      });
+    }
+
+    const prevBtn = getEl("dev-prev-stage");
+    const nextBtn = getEl("dev-next-stage");
+    if (prevBtn) prevBtn.addEventListener("click", () => goToStage(Math.max(1, appState.currentStage - 1)));
+    if (nextBtn) nextBtn.addEventListener("click", () => goToStage(Math.min(6, appState.currentStage + 1)));
+
+    document.querySelectorAll("[data-dev-stage]").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        const target = Number(pill.getAttribute("data-dev-stage"));
+        if (target >= 1 && target <= 6) goToStage(target);
+      });
+    });
+
+    const solveBtn = getEl("dev-solve-stage");
+    if (solveBtn) {
+      solveBtn.addEventListener("click", () => {
+        const s = appState.currentStage;
+        if (s === 1) {
+          appState.username = "ChaosTester42";
+          const inp = getEl("username-input");
+          if (inp) inp.value = "ChaosTester42";
+          goToStage(2);
+        } else if (s === 2) {
+          appState.password = "Abc@9!";
+          appState.unlockedPasswordRule = 6;
+          goToStage(3);
+        } else if (s === 3) {
+          appState.dodges = 5;
+          clearStage3Decoys();
+          clearHumanLabTimer();
+          goToStage(4);
+        } else if (s === 4) {
+          clearStage4Timers();
+          goToStage(5);
+        } else if (s === 5) {
+          ageSliderPos = 21;
+          ageSliderTilt = 0;
+          stopAgeSliderLoop();
+          goToStage(6);
+        }
+      });
+    }
+
+    const freezeBtn = getEl("dev-freeze-patience");
+    if (freezeBtn) {
+      freezeBtn.addEventListener("click", () => {
+        appState.patienceFrozen = !appState.patienceFrozen;
+        freezeBtn.classList.toggle("active", appState.patienceFrozen);
+        freezeBtn.textContent = appState.patienceFrozen ? "▶ Unfreeze Patience" : "⏸ Freeze Patience";
+      });
+    }
+
+    const addPatienceBtn = getEl("dev-add-patience");
+    if (addPatienceBtn) {
+      addPatienceBtn.addEventListener("click", () => {
+        appState.patience = Math.min(100, appState.patience + 25);
+        updatePatienceUI();
+      });
+    }
+
+    const fullPatienceBtn = getEl("dev-full-patience");
+    if (fullPatienceBtn) {
+      fullPatienceBtn.addEventListener("click", () => {
+        appState.patience = 100;
+        updatePatienceUI();
+      });
+    }
+
+    const zeroPatienceBtn = getEl("dev-zero-patience");
+    if (zeroPatienceBtn) {
+      zeroPatienceBtn.addEventListener("click", () => {
+        dropPatience(appState.patience + 1);
+      });
+    }
+
+    const spawnAdBtn = getEl("dev-spawn-ad");
+    if (spawnAdBtn) {
+      spawnAdBtn.addEventListener("click", () => {
+        if (typeof spawnAdPopup === "function") spawnAdPopup();
+      });
+    }
+
+    const ratingBtn = getEl("dev-trigger-rating");
+    if (ratingBtn) {
+      ratingBtn.addEventListener("click", () => {
+        const modal = getEl("rating-modal");
+        if (modal) modal.classList.remove("hidden");
+      });
+    }
+
+    const clearPopupsBtn = getEl("dev-clear-popups");
+    if (clearPopupsBtn) {
+      clearPopupsBtn.addEventListener("click", clearAllPopups);
+    }
+
+    const toggleCursorBtn = getEl("dev-toggle-cursor");
+    if (toggleCursorBtn) {
+      toggleCursorBtn.addEventListener("click", () => {
+        appState.devDisableCursorLag = !appState.devDisableCursorLag;
+        toggleCursorBtn.classList.toggle("active", appState.devDisableCursorLag);
+        toggleCursorBtn.textContent = appState.devDisableCursorLag ? "Laggy Cursor: OFF" : "Laggy Cursor: ON";
+      });
+    }
+
+    const toggleDelaysBtn = getEl("dev-toggle-delays");
+    if (toggleDelaysBtn) {
+      toggleDelaysBtn.addEventListener("click", () => {
+        appState.devDisableBtnDelay = !appState.devDisableBtnDelay;
+        toggleDelaysBtn.classList.toggle("active", appState.devDisableBtnDelay);
+        toggleDelaysBtn.textContent = appState.devDisableBtnDelay ? "Button Delays: OFF" : "Button Delays: ON";
+      });
+    }
+
+    const sanePeekBtn = getEl("dev-sane-peek");
+    if (sanePeekBtn) {
+      sanePeekBtn.addEventListener("click", () => triggerSaneUiPeek());
+    }
   }
 
   // Safety requirement: Secret Calm Mode toggle (Alt+C or Ctrl+Shift+X)
@@ -2875,6 +3149,8 @@ document.addEventListener("DOMContentLoaded", () => {
   initRandomGlitches();
   initFakeContextMenu();
   initKonamiEasterEgg();
+  initDevPanel();
+  initPatienceTimer();
   initCalmModeShortcut();
   initFakeAdsAndCookies();
   initSupportBot();

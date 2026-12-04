@@ -373,6 +373,63 @@
     </div>
   </footer>
 
+  <!-- Zero-Patience Game-Over Overlay -->
+  <div id="patience-gameover-overlay" class="patience-gameover-overlay hidden" role="alertdialog" aria-modal="true">
+    <div class="patience-gameover-card font-impact">
+      PATIENCE DEPLETED (0%) — Sending you back to the beginning...
+    </div>
+  </div>
+
+  <!-- Konami Dev / Showcase Tools Panel -->
+  <aside id="dev-tools-panel" class="dev-tools-panel hidden" aria-label="Dev and Showcase Tools">
+    <div id="dev-tools-header" class="dev-tools-header">
+      <span>🛠️ DEV / SHOWCASE TOOLS</span>
+      <button id="dev-collapse-btn" type="button" class="dev-mini-btn" title="Collapse/Expand">_</button>
+    </div>
+    <div id="dev-tools-body" class="dev-tools-body">
+      <div class="dev-section">
+        <div class="dev-label">Stage Navigation</div>
+        <div class="dev-row">
+          <button id="dev-prev-stage" type="button" class="dev-btn">◀ Prev</button>
+          <button id="dev-next-stage" type="button" class="dev-btn">Next ▶</button>
+        </div>
+        <div class="dev-row dev-pills">
+          <button type="button" class="dev-pill" data-dev-stage="1">1</button>
+          <button type="button" class="dev-pill" data-dev-stage="2">2</button>
+          <button type="button" class="dev-pill" data-dev-stage="3">3</button>
+          <button type="button" class="dev-pill" data-dev-stage="4">4</button>
+          <button type="button" class="dev-pill" data-dev-stage="5">5</button>
+          <button type="button" class="dev-pill" data-dev-stage="6">6/Win</button>
+        </div>
+        <button id="dev-solve-stage" type="button" class="dev-btn dev-btn-accent">⚡ Solve Stage</button>
+      </div>
+
+      <div class="dev-section">
+        <div class="dev-label">Patience Controls</div>
+        <div class="dev-row">
+          <button id="dev-freeze-patience" type="button" class="dev-btn">⏸ Freeze Patience</button>
+          <button id="dev-add-patience" type="button" class="dev-btn">+25%</button>
+          <button id="dev-full-patience" type="button" class="dev-btn">100%</button>
+          <button id="dev-zero-patience" type="button" class="dev-btn dev-btn-danger">Test 0% Reset</button>
+        </div>
+      </div>
+
+      <div class="dev-section">
+        <div class="dev-label">Chaos &amp; Pop-Ups</div>
+        <div class="dev-row">
+          <button id="dev-spawn-ad" type="button" class="dev-btn">Spawn Random Ad</button>
+          <button id="dev-trigger-rating" type="button" class="dev-btn">Trigger Rating Modal</button>
+          <button id="dev-clear-popups" type="button" class="dev-btn">Clear All Pop-Ups</button>
+        </div>
+        <div class="dev-row">
+          <button id="dev-toggle-cursor" type="button" class="dev-btn">Laggy Cursor: ON</button>
+          <button id="dev-toggle-delays" type="button" class="dev-btn">Button Delays: ON</button>
+          <button id="dev-sane-peek" type="button" class="dev-btn">3s Sane UI Peek</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
   <script src="script.js"></script>
 </body>
 
