@@ -298,7 +298,8 @@ body::before {
   transform: translateX(-100%);
   opacity: 0;
   pointer-events: none;
-  transition: transform 0.25s ease, opacity 0.2s ease;
+  will-change: transform, opacity;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
 }
 
 .kb-cheat-drawer-wrap.open .kb-cheat-drawer {
@@ -321,6 +322,7 @@ body::before {
   grid-template-columns: repeat(2, 1fr);
   gap: 5px;
   font-size: 11px;
+  text-transform: none;
 }
 
 .kb-cheat-item {
@@ -331,6 +333,7 @@ body::before {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  text-transform: none;
 }
 
 .card-header {

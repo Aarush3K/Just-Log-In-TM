@@ -375,8 +375,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const base = btn.dataset.baseChar || displayed;
       const isAlpha = /^[a-z]$/i.test(base);
       const output = isAlpha
-        ? `${base.toLowerCase()} / ${base.toUpperCase()}`
-        : base;
+        ? `${scrambleUsername(base.toLowerCase())} / ${scrambleUsername(base.toUpperCase())}`
+        : scrambleUsername(base);
 
       const item = document.createElement("div");
       item.className = "kb-cheat-item";
@@ -1807,6 +1807,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (control.dataset.spinReady === "true") {
           delete control.dataset.spinReady;
+          return;
+        }
+
+        // Exempt lightweight UI drawer tab from dead-zone & spinner delay
+        if (control.id === "kb-cheat-tab") {
           return;
         }
 
