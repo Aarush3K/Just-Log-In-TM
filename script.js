@@ -728,8 +728,8 @@ document.addEventListener("DOMContentLoaded", () => {
         stage3ConfirmStep === 1
           ? "ARE YOU SURE?"
           : stage3ConfirmStep === 2
-          ? "REALLY SURE?"
-          : "Submit";
+            ? "REALLY SURE?"
+            : "Submit";
       return;
     }
 
@@ -966,68 +966,294 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   /* ========================================================================
-     7. STAGE 4: CAPTCHA FROM HELL (ANY ANSWER PASSES ON TRY 3)
+     7. STAGE 4: 3-ROUND CAPTCHA GAUNTLET
      ======================================================================== */
+  let captchaRound = 1;
+  let captchaRoundTiles = [];
+  let captchaRoundStart = 0;
+  let captchaLastSabotage = 0;
+  let captchaSabotageIntervalId = null;
+  let captchaCrisisIntervalId = null;
+  let captchaCrisisTimeoutId = null;
+
+  function shuffleArray(arr) {
+    const copy = arr.slice();
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function updateBotSuspicion(pct) {
+    const pctEl = getEl("bot-suspicion-pct");
+    const fillEl = getEl("bot-suspicion-fill");
+    const clamped = Math.max(0, Math.min(100, pct));
+    if (pctEl) pctEl.textContent = `${clamped}%`;
+    if (fillEl) {
+      fillEl.style.width = `${clamped}%`;
+      fillEl.classList.toggle("high", clamped >= 75);
+    }
+  }
+
+  function setCaptchaStatus(text) {
+    const statusEl = getEl("captcha-status");
+    if (statusEl) statusEl.textContent = text;
+  }
+
+  function clearStage4Timers() {
+    if (captchaSabotageIntervalId) {
+      clearInterval(captchaSabotageIntervalId);
+      captchaSabotageIntervalId = null;
+    }
+    if (captchaCrisisIntervalId) {
+      clearInterval(captchaCrisisIntervalId);
+      captchaCrisisIntervalId = null;
+    }
+    if (captchaCrisisTimeoutId) {
+      clearTimeout(captchaCrisisTimeoutId);
+      captchaCrisisTimeoutId = null;
+    }
+  }
+
+  function buildRoundTiles(roundNum) {
+    if (roundNum === 1) {
+      return shuffleArray([
+        { id: "r1-m1", emoji: "🥟", label: "Ganga Gate Momos", target: true },
+        { id: "r1-m2", emoji: "🥟", label: "Ganga Gate Momos", target: true },
+        { id: "r1-m3", emoji: "🥟", label: "Ganga Gate Momos", target: true },
+        { id: "r1-m4", emoji: "🥟", label: "Ganga Gate Momos", target: true },
+        { id: "r1-d1", emoji: "🥦", label: "Lauki", target: false },
+        { id: "r1-d2", emoji: "📉", label: "74.9% Attendance", target: false },
+        { id: "r1-d3", emoji: "🐛", label: "NullPointerException", target: false },
+        { id: "r1-d4", emoji: "🛺", label: "E-Rickshaw", target: false },
+        { id: "r1-d5", emoji: "🥦", label: "Lauki", target: false }
+      ]);
+    }
+    if (roundNum === 2) {
+      const secretIdx = Math.floor(Math.random() * 9);
+      return Array.from({ length: 9 }, (_, idx) => ({
+        id: `r2-${idx}`,
+        emoji: "🙂",
+        label: "I love CSS",
+        target: idx === secretIdx,
+        isCrisis: idx === secretIdx
+      }));
+    }
+    return shuffleArray([
+      { id: "r3-t1", emoji: "💥", label: "Compiler Error", target: true },
+      { id: "r3-t2", emoji: "🕵️", label: "Git Blame", target: true },
+      { id: "r3-t3", emoji: "📉", label: "74.9% Attendance", target: true },
+      { id: "r3-l1", emoji: "🍛", label: "Mess Menu: Paneer", target: false },
+      { id: "r3-l2", emoji: "🛺", label: "5-Min Teliyarganj ETA", target: false },
+      { id: "r3-l3", emoji: "📜", label: "I Read The Terms", target: false },
+      { id: "r3-l4", emoji: "🏃", label: "On My Way", target: false },
+      { id: "r3-l5", emoji: "🎓", label: "Easy Viva", target: false },
+      { id: "r3-l6", emoji: "🚀", label: "Bug-Free Deploy", target: false }
+    ]);
+  }
+
+  function swapTwoUnselectedTiles(grid) {
+    const buttons = Array.from(grid.querySelectorAll(".captcha-tile"));
+    const unselected = buttons.filter((b) => !b.classList.contains("selected"));
+    if (unselected.length < 2) return;
+
+    const idxA = Math.floor(Math.random() * unselected.length);
+    let idxB = Math.floor(Math.random() * unselected.length);
+    while (idxB === idxA) {
+      idxB = Math.floor(Math.random() * unselected.length);
+    }
+
+    const tileA = unselected[idxA];
+    const tileB = unselected[idxB];
+    tileA.classList.add("swapping");
+    tileB.classList.add("swapping");
+
+    const placeholder = document.createElement("span");
+    grid.insertBefore(placeholder, tileA);
+    grid.insertBefore(tileA, tileB);
+    grid.insertBefore(tileB, placeholder);
+    placeholder.remove();
+
+    setTimeout(() => {
+      tileA.classList.remove("swapping");
+      tileB.classList.remove("swapping");
+    }, 260);
+  }
+
+  function startCrisisTileAnimation(grid) {
+    if (captchaCrisisIntervalId) clearInterval(captchaCrisisIntervalId);
+    if (captchaCrisisTimeoutId) clearTimeout(captchaCrisisTimeoutId);
+
+    const triggerCrisis = () => {
+      const crisisBtn = grid.querySelector('[data-crisis="true"]');
+      if (!crisisBtn) return;
+      const emojiEl = crisisBtn.querySelector(".tile-emoji");
+      const labelEl = crisisBtn.querySelector(".tile-label");
+
+      crisisBtn.classList.add("crisis-twitch");
+      if (emojiEl) emojiEl.textContent = "🫠";
+      if (labelEl) labelEl.textContent = "help";
+
+      captchaCrisisTimeoutId = setTimeout(() => {
+        crisisBtn.classList.remove("crisis-twitch");
+        if (emojiEl) emojiEl.textContent = "🙂";
+        if (labelEl) labelEl.textContent = "I love CSS";
+      }, 600);
+    };
+
+    triggerCrisis();
+    captchaCrisisIntervalId = setInterval(triggerCrisis, 1800);
+  }
+
   function renderCaptchaGrid() {
     const grid = getEl("captcha-grid");
     const promptEl = getEl("captcha-prompt");
-    const triesEl = getEl("captcha-tries");
+    const badgeEl = getEl("captcha-round-badge");
     if (!grid) return;
 
-    const promptIdx = Math.min(appState.captchaAttempts, CAPTCHA_PROMPTS.length - 1);
-    if (promptEl) promptEl.textContent = CAPTCHA_PROMPTS[promptIdx];
-    if (triesEl) triesEl.textContent = `Attempt ${Math.min(appState.captchaAttempts + 1, 3)} of 3`;
+    if (badgeEl) badgeEl.textContent = `Round ${captchaRound} of 3`;
+
+    if (captchaRound === 1 && promptEl) {
+      promptEl.textContent = "Select all squares containing Ganga Gate Momos (🥟)";
+    } else if (captchaRound === 2 && promptEl) {
+      promptEl.textContent = "Select the 1 square experiencing a minor existential crisis.";
+    } else if (promptEl) {
+      promptEl.textContent = "Select all squares that would never lie to you";
+    }
+
+    if (captchaCrisisIntervalId) {
+      clearInterval(captchaCrisisIntervalId);
+      captchaCrisisIntervalId = null;
+    }
 
     grid.innerHTML = "";
-    CAPTCHA_TILES.forEach((tile) => {
+    captchaRoundTiles.forEach((tile) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "captcha-tile";
+      btn.dataset.tileId = tile.id;
+      if (tile.isCrisis) btn.dataset.crisis = "true";
       if (appState.captchaSelected.includes(tile.id)) {
         btn.classList.add("selected");
       }
-      btn.innerHTML = `<span>${tile.emoji}</span><span class="tile-label">${tile.label}</span>`;
+      btn.innerHTML = `<span class="tile-emoji">${tile.emoji}</span><span class="tile-label">${tile.label}</span>`;
+
       btn.addEventListener("click", () => {
-        if (appState.captchaSelected.includes(tile.id)) {
+        const wasSelected = appState.captchaSelected.includes(tile.id);
+        if (wasSelected) {
           appState.captchaSelected = appState.captchaSelected.filter((id) => id !== tile.id);
           btn.classList.remove("selected");
         } else {
           appState.captchaSelected.push(tile.id);
           btn.classList.add("selected");
+          if (captchaRound === 1) {
+            swapTwoUnselectedTiles(grid);
+          }
         }
       });
+
       grid.appendChild(btn);
     });
+
+    if (captchaRound === 2) {
+      startCrisisTileAnimation(grid);
+    }
+  }
+
+  function startStage4SabotageLoop() {
+    if (captchaSabotageIntervalId) clearInterval(captchaSabotageIntervalId);
+    captchaSabotageIntervalId = setInterval(() => {
+      if (appState.currentStage !== 4) return;
+      if (appState.calmMode || appState.konamiPretty) return;
+
+      const now = Date.now();
+      if (now - captchaRoundStart > 10000 && now - captchaLastSabotage > 10000 && appState.captchaSelected.length > 0) {
+        captchaLastSabotage = now;
+        updateBotSuspicion(92);
+        setCaptchaStatus(
+          "Suspiciously slow—are you a sluggish Python script? Unchecking 1 tile to test your reflexes!"
+        );
+
+        const randIdx = Math.floor(Math.random() * appState.captchaSelected.length);
+        const removedId = appState.captchaSelected.splice(randIdx, 1)[0];
+        const tileBtn = document.querySelector(`#captcha-grid .captcha-tile[data-tile-id="${removedId}"]`);
+        if (tileBtn) tileBtn.classList.remove("selected");
+      }
+    }, 1000);
   }
 
   function onEnterStage4() {
-    appState.captchaAttempts = 0;
+    clearStage4Timers();
+    captchaRound = 1;
     appState.captchaSelected = [];
+    captchaRoundTiles = buildRoundTiles(1);
+    captchaRoundStart = Date.now();
+    captchaLastSabotage = 0;
+    updateBotSuspicion(12);
+    setCaptchaStatus("Prove you are not a sluggish Python script.");
     renderCaptchaGrid();
+    startStage4SabotageLoop();
   }
 
   function initStage4() {
     const verifyBtn = getEl("captcha-verify-btn");
+    const refreshBtn = getEl("captcha-refresh-btn");
+    const audioBtn = getEl("captcha-audio-btn");
+    const infoBtn = getEl("captcha-info-btn");
+    const box = getEl("captcha-box");
+
+    if (refreshBtn) {
+      refreshBtn.addEventListener("click", () => {
+        setCaptchaStatus("Refreshing only makes it worse.");
+      });
+    }
+    if (audioBtn) {
+      audioBtn.addEventListener("click", () => {
+        setCaptchaStatus("Audio disabled: your speakers aren't ready for this.");
+      });
+    }
+    if (infoBtn) {
+      infoBtn.addEventListener("click", () => {
+        setCaptchaStatus("Why are you suffering? Because you clicked 'Log In'.");
+      });
+    }
+
     if (!verifyBtn) return;
 
     verifyBtn.addEventListener("click", () => {
-      appState.captchaAttempts += 1;
-      dropPatience(10);
+      const targetIds = captchaRoundTiles.filter((t) => t.target).map((t) => t.id);
+      const selectedSet = new Set(appState.captchaSelected);
+      const isCorrect =
+        selectedSet.size === targetIds.length && targetIds.every((id) => selectedSet.has(id));
 
-      if (appState.captchaAttempts === 1) {
+      if (!isCorrect) {
+        dropPatience(10);
         appState.captchaSelected = [];
+        updateBotSuspicion(78);
+        setCaptchaStatus("Nice try, robot. Try actually looking at the squares.");
+        if (box) {
+          box.classList.remove("shake");
+          void box.offsetWidth;
+          box.classList.add("shake");
+          setTimeout(() => box.classList.remove("shake"), 450);
+        }
         renderCaptchaGrid();
-        showMessage("Wrong. Clearly Wet Sock & PC Load Letter are peak Monday. Try again.", true);
         return;
       }
-      if (appState.captchaAttempts === 2) {
+
+      if (captchaRound < 3) {
+        captchaRound += 1;
         appState.captchaSelected = [];
+        captchaRoundTiles = buildRoundTiles(captchaRound);
+        captchaRoundStart = Date.now();
+        updateBotSuspicion(captchaRound === 2 ? 34 : 58);
+        setCaptchaStatus(`Round ${captchaRound - 1} cleared. Don't get cocky.`);
         renderCaptchaGrid();
-        showMessage("Close, yet you completely overlooked the existential weight of 6:00 AM. One last try!", true);
         return;
       }
 
-      // 3rd attempt always passes with sarcasm
+      clearStage4Timers();
       showMessage("Fine. Technically you could be a very persistent raccoon, but we'll allow it.", false);
       goToStage(5);
     });
@@ -1521,7 +1747,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (action === "copy") {
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText("Nice try").catch(() => {});
+          navigator.clipboard.writeText("Nice try").catch(() => { });
         }
         showMessage('Copied "Nice try" to your clipboard (mentally).', false);
       } else if (action === "inspect") {
