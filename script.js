@@ -230,8 +230,8 @@ document.addEventListener("DOMContentLoaded", () => {
     setInterval(() => {
       if (appState.calmMode || appState.patienceFrozen || appState.resettingRun) return;
       if (appState.currentStage === 6) return;
-      // 100% over 150 seconds = 0.6667% per second (0.1667% per 250ms)
-      dropPatience(100 / 150 / 4);
+      // 100% over 600  seconds (10 minutes) = 0.4167% per second (0.1042% per 250ms)
+      dropPatience(100 / 600 / 4);
     }, 250);
   }
 
@@ -493,7 +493,7 @@ document.addEventListener("DOMContentLoaded", () => {
       {
         text: "Rule 4: The digits in your password must add up to at least 10 (e.g., 7 + 3 = 10).",
         badge: `Current sum: ${digitSum}/10`,
-        pass: digitSum >= 10
+        pass: digitSum === 10
       },
       {
         text: "Rule 5: Your password must contain the letter M or A (in honor of MNNIT / Avishkar 2026).",
@@ -1398,8 +1398,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (!appState.calmMode) {
         const angleRad = (ageSliderTilt * Math.PI) / 180;
-        ageSliderVel += Math.sin(angleRad) * 260 * dt;
-        ageSliderVel *= Math.pow(0.96, dt * 60);
+        const sinVal = Math.sin(angleRad);
+        const accel = Math.sign(sinVal) * Math.pow(Math.abs(sinVal), 0.75) * 780;
+        ageSliderVel += accel * dt;
+        const damping = Math.abs(ageSliderTilt) < 1.5 ? 0.72 : 0.985;
+        ageSliderVel *= Math.pow(damping, dt * 60);
         ageSliderPos += ageSliderVel * dt;
 
         if (ageSliderPos <= 0) {
