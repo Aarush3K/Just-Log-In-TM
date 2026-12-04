@@ -151,9 +151,28 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function clearAllPopups() {
-    document.querySelectorAll(".ad-popup, .floating-ad").forEach((el) => el.remove());
+    document
+      .querySelectorAll(
+        ".ad-popup, .floating-ad, .floating-ppu, .ppu-window, .page-wide-ppu, .popup-overlay, #idle-pause-ppu, #rating-ppu, #terms-scroll-ppu, #spin-wheel-ppu"
+      )
+      .forEach((el) => el.remove());
+
     const ratingModal = getEl("rating-modal");
     if (ratingModal) ratingModal.classList.add("hidden");
+
+    appState.ratingPopupShown = false;
+    if (Array.isArray(appState.activePopups)) appState.activePopups = [];
+    if ("isModalOpen" in appState) appState.isModalOpen = false;
+
+    if (appState.timers) {
+      ["adPopup", "ratingPopup", "idlePopup", "sideAds"].forEach((key) => {
+        if (appState.timers[key]) {
+          clearTimeout(appState.timers[key]);
+          clearInterval(appState.timers[key]);
+          appState.timers[key] = null;
+        }
+      });
+    }
   }
 
   function triggerZeroPatienceReset() {
