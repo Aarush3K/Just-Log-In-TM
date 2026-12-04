@@ -240,9 +240,12 @@
 
           <div class="captcha-footer">
             <div class="captcha-icon-btns">
-              <button id="captcha-refresh-btn" type="button" class="captcha-icon-btn" title="Refresh" aria-label="Refresh CAPTCHA">🔄</button>
-              <button id="captcha-audio-btn" type="button" class="captcha-icon-btn" title="Audio" aria-label="Audio CAPTCHA">🎧</button>
-              <button id="captcha-info-btn" type="button" class="captcha-icon-btn" title="Why am I suffering?" aria-label="CAPTCHA Info">ℹ️</button>
+              <button id="captcha-refresh-btn" type="button" class="captcha-icon-btn" title="Refresh"
+                aria-label="Refresh CAPTCHA">🔄</button>
+              <button id="captcha-audio-btn" type="button" class="captcha-icon-btn" title="Audio"
+                aria-label="Audio CAPTCHA">🎧</button>
+              <button id="captcha-info-btn" type="button" class="captcha-icon-btn" title="Why am I suffering?"
+                aria-label="CAPTCHA Info">ℹ️</button>
             </div>
             <button id="captcha-verify-btn" type="button" class="chaos-btn btn-lime font-comic">
               VERIFY HUMANITY →
@@ -251,32 +254,34 @@
         </div>
       </div>
 
-      <!-- STAGE 5: Reverse Age Verification Slider -->
+      <!-- STAGE 5:Age Verification Slider -->
       <div id="stage-5" class="stage hidden">
-        <h2 class="stage-heading font-impact">Step 5: Anti-Gravity Age Verification</h2>
+        <h2 class="stage-heading font-impact">Step 5: Age Verification</h2>
         <p class="stage-hint font-times">
-          Drag the slider to prove you are <strong>18+ years old</strong>. Note: Physics are inverted in this
-          jurisdiction.
+          Grab either side of the slider bar and tilt it to slide the thumb to your age.
+          Direct thumb dragging is disabled.
         </p>
 
         <div class="age-readout-box">
-          <span class="font-papyrus">Selected Age:</span>
-          <span id="age-value-display" class="age-number font-pixel">5</span>
-          <span id="age-verdict" class="font-comic">(Too young. Go away.)</span>
+          <span class="font-papyrus">Age: <strong id="age-value-display"
+              class="age-number font-pixel">50</strong></span>
+          <span class="font-pixel">Tilt: <strong id="age-tilt-display">0°</strong></span>
         </div>
 
-        <div id="reverse-slider-track" class="reverse-slider-track" role="slider" aria-valuemin="0" aria-valuemax="100"
-          aria-valuenow="5" tabindex="0">
-          <div id="reverse-slider-fill" class="reverse-slider-fill"></div>
-          <div id="reverse-slider-thumb" class="reverse-slider-thumb">👶</div>
+        <div class="age-slider-arena">
+          <div id="age-slider-box" class="age-slider-box" role="slider" aria-valuemin="0" aria-valuemax="100"
+            aria-valuenow="50" tabindex="0">
+            <div class="age-slider-track">
+              <div id="age-slider-thumb" class="age-slider-thumb"></div>
+            </div>
+          </div>
         </div>
-        <p class="tiny-whisper font-times">
-          (Drag LEFT to go UP, or drag RIGHT to go DOWN. Drop at 18+ to unlock.)
-        </p>
+
+        <div id="age-roast-msg" class="age-roast-msg font-comic" aria-live="polite"></div>
 
         <div class="stage-actions">
           <button id="stage-5-next-btn" type="button" class="chaos-btn btn-yellow font-impact">
-            CONFIRM BIOLOGICAL AGE →
+            VERIFY AGE →
           </button>
         </div>
       </div>
