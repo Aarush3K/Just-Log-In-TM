@@ -882,51 +882,193 @@ body::before {
    Stage 4: Captcha From Hell
    ========================================================================== */
 
+.captcha-box {
+  background: #f4f0ff;
+  border: 4px solid #000;
+  box-shadow: 6px 6px 0 var(--neon-pink);
+  padding: 12px;
+  margin-top: 8px;
+}
+
+.captcha-box.shake {
+  animation: captcha-shake 0.4s ease-in-out;
+}
+
+@keyframes captcha-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px) rotate(-1deg); }
+  40% { transform: translateX(8px) rotate(1deg); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(6px); }
+}
+
+.captcha-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: #000;
+  color: var(--neon-lime);
+  padding: 6px 10px;
+  border: 2px solid var(--neon-cyan);
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.captcha-brand {
+  font-size: 11px;
+}
+
+.captcha-round-badge {
+  background: var(--neon-pink);
+  color: #fff;
+  padding: 2px 6px;
+  font-size: 11px;
+  border: 1px solid #fff;
+}
+
+.bot-meter-wrap {
+  margin-bottom: 8px;
+  background: #fff;
+  border: 2px solid #000;
+  padding: 6px 8px;
+}
+
+.bot-meter-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  margin-bottom: 4px;
+  color: #000;
+}
+
+.bot-meter-bar {
+  width: 100%;
+  height: 10px;
+  background: #ddd;
+  border: 1px solid #000;
+  overflow: hidden;
+}
+
+.bot-meter-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--neon-lime), var(--neon-yellow));
+  transition: width 0.3s ease, background 0.3s ease;
+}
+
+.bot-meter-fill.high {
+  background: linear-gradient(90deg, #ff6600, #ff0033);
+}
+
 .captcha-prompt {
-  margin: 4px 0 6px;
-  font-size: 21px;
+  margin: 4px 0 8px;
+  font-size: 19px;
   background: var(--neon-yellow);
   color: #b30059;
   padding: 8px 10px;
-  border: 2px solid #000;
+  border: 3px solid #000;
 }
 
 .captcha-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
-  margin-top: 10px;
+  margin-top: 8px;
 }
 
 .captcha-tile {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  padding: 14px 8px;
+  min-width: 80px;
+  min-height: 80px;
+  padding: 10px 6px;
   background: var(--neon-cyan);
   border: 4px outset #fff;
   cursor: pointer;
-  font-size: 30px;
-  transition: transform 0.15s ease;
+  font-size: 28px;
+  transition: transform 0.25s ease, background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .captcha-tile span.tile-label {
   font-size: 11px;
+  line-height: 1.15;
   font-family: "Comic Sans MS", cursive;
   color: #111;
+  text-align: center;
 }
 
 .captcha-tile.selected {
   background: var(--neon-pink);
-  border-style: inset;
-  transform: scale(0.95) rotate(-3deg);
+  border: 3px dashed var(--neon-lime);
+  transform: scale(0.95) rotate(-2deg);
+}
+
+.captcha-tile.selected::after {
+  content: "✓";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  line-height: 20px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: bold;
+  background: var(--neon-lime);
+  color: #000;
+  border: 2px solid #000;
 }
 
 .captcha-tile.selected span.tile-label {
   color: var(--neon-yellow);
   font-weight: bold;
+}
+
+.captcha-tile.crisis-twitch {
+  transform: rotate(3deg);
+  background: #ffd6f5;
+}
+
+.captcha-tile.swapping {
+  transform: scale(1.06) rotate(4deg);
+  background: var(--neon-yellow);
+}
+
+.captcha-status {
+  margin-top: 8px;
+  padding: 6px 8px;
+  background: #000;
+  color: var(--neon-yellow);
+  border: 2px solid var(--neon-pink);
+  font-size: 12px;
+  min-height: 28px;
+}
+
+.captcha-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.captcha-icon-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.captcha-icon-btn {
+  width: 36px;
+  height: 36px;
+  font-size: 18px;
+  background: #e6e6e6;
+  border: 2px outset #fff;
+  cursor: pointer;
 }
 
 /* ==========================================================================

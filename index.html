@@ -211,17 +211,43 @@
       <!-- STAGE 4: Captcha From Hell -->
       <div id="stage-4" class="stage hidden">
         <h2 class="stage-heading font-papyrus">Step 4: Captcha From Hell™</h2>
-        <p id="captcha-prompt" class="captcha-prompt font-impact">
-          Click all tiles that feel like Monday
-        </p>
-        <p id="captcha-tries" class="stage-hint font-pixel">Attempt 1 of 3</p>
 
-        <div id="captcha-grid" class="captcha-grid" role="group" aria-label="Captcha emoji grid"></div>
+        <div id="captcha-box" class="captcha-box">
+          <div class="captcha-modal-header">
+            <span class="captcha-brand font-pixel">reCAPTCHA™ v0.004 — Totally Legitimate Bot Filter</span>
+            <span id="captcha-round-badge" class="captcha-round-badge font-pixel">Round 1 of 3</span>
+          </div>
 
-        <div class="stage-actions">
-          <button id="captcha-verify-btn" type="button" class="chaos-btn btn-lime font-comic">
-            I AM DEFINITELY HUMAN
-          </button>
+          <div class="bot-meter-wrap">
+            <div class="bot-meter-label font-pixel">
+              <span>BOT SUSPICION METER</span>
+              <span id="bot-suspicion-pct">12%</span>
+            </div>
+            <div class="bot-meter-bar" aria-hidden="true">
+              <div id="bot-suspicion-fill" class="bot-meter-fill" style="width: 12%"></div>
+            </div>
+          </div>
+
+          <p id="captcha-prompt" class="captcha-prompt font-impact">
+            Select all squares containing Ganga Gate Momos (🥟)
+          </p>
+
+          <div id="captcha-grid" class="captcha-grid" role="group" aria-label="Captcha challenge grid"></div>
+
+          <div id="captcha-status" class="captcha-status font-comic" aria-live="polite">
+            Prove you are not a sluggish Python script.
+          </div>
+
+          <div class="captcha-footer">
+            <div class="captcha-icon-btns">
+              <button id="captcha-refresh-btn" type="button" class="captcha-icon-btn" title="Refresh" aria-label="Refresh CAPTCHA">🔄</button>
+              <button id="captcha-audio-btn" type="button" class="captcha-icon-btn" title="Audio" aria-label="Audio CAPTCHA">🎧</button>
+              <button id="captcha-info-btn" type="button" class="captcha-icon-btn" title="Why am I suffering?" aria-label="CAPTCHA Info">ℹ️</button>
+            </div>
+            <button id="captcha-verify-btn" type="button" class="chaos-btn btn-lime font-comic">
+              VERIFY HUMANITY →
+            </button>
+          </div>
         </div>
       </div>
 
