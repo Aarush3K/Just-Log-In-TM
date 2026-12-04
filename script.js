@@ -153,9 +153,12 @@ document.addEventListener("DOMContentLoaded", () => {
   function clearAllPopups() {
     document
       .querySelectorAll(
-        ".ad-popup, .floating-ad, .floating-ppu, .ppu-window, .page-wide-ppu, .popup-overlay, #idle-pause-ppu, #rating-ppu, #terms-scroll-ppu, #spin-wheel-ppu"
+        ".fake-ad, .page-wide-backdrop, .page-wide-ppu, .idle-pause-ppu, .rating-ppu, .fake-close-ppu, .terms-scroll-ppu, .cursor-battery-ppu, .spin-wheel-ppu, .ad-popup, .floating-ad, .floating-ppu, .ppu-window, .popup-overlay, #idle-pause-ppu, #rating-ppu, #terms-scroll-ppu, #spin-wheel-ppu"
       )
       .forEach((el) => el.remove());
+
+    const adLayer = getEl("ad-layer") || getEl("popup-layer");
+    if (adLayer) adLayer.innerHTML = "";
 
     const ratingModal = getEl("rating-modal");
     if (ratingModal) ratingModal.classList.add("hidden");
@@ -2105,7 +2108,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const clearPopupsBtn = getEl("dev-clear-popups");
     if (clearPopupsBtn) {
-      clearPopupsBtn.addEventListener("click", clearAllPopups);
+      clearPopupsBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        clearAllPopups();
+      });
     }
 
     const toggleCursorBtn = getEl("dev-toggle-cursor");
