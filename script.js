@@ -728,8 +728,8 @@ document.addEventListener("DOMContentLoaded", () => {
         stage3ConfirmStep === 1
           ? "ARE YOU SURE?"
           : stage3ConfirmStep === 2
-          ? "REALLY SURE?"
-          : "Submit";
+            ? "REALLY SURE?"
+            : "Submit";
       return;
     }
 
@@ -1228,7 +1228,7 @@ document.addEventListener("DOMContentLoaded", () => {
         selectedSet.size === targetIds.length && targetIds.every((id) => selectedSet.has(id));
 
       if (!isCorrect) {
-        dropPatience(7);
+        dropPatience(10);
         appState.captchaSelected = [];
         updateBotSuspicion(78);
         setCaptchaStatus("Nice try, robot. Try actually looking at the squares.");
@@ -1747,7 +1747,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (action === "copy") {
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText("Nice try").catch(() => {});
+          navigator.clipboard.writeText("Nice try").catch(() => { });
         }
         showMessage('Copied "Nice try" to your clipboard (mentally).', false);
       } else if (action === "inspect") {
