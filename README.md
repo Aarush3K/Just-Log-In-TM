@@ -6,6 +6,12 @@ Zero frameworks. Zero build steps. Zero external CDNs. Zero mercy.
 
 ---
 
+## Demo Video
+
+▶ **[Watch the Full Demo Walkthrough on Google Drive](https://drive.google.com/drive/folders/1J72E7rJ3qee9LusUkUhZaZvSebQzfY5Q)**
+
+---
+
 ## How to Run
 
 ### Option 1: Play Online (Recommended)
